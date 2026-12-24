@@ -3844,6 +3844,7 @@
                     }, { merge: true });
                 } catch (err) {
                     console.error('Cloud save failed:', err);
+                    showToast(`Cloud save failed: ${err?.code || err?.message || 'unknown error'}`, 'amber');
                 }
             }, 400);
         };
@@ -3876,7 +3877,7 @@
                 }
             } catch (err) {
                 console.error('Cloud load failed:', err);
-                showToast('Could not sync cloud data. Check Firestore Rules.', 'amber');
+                showToast(`Sync failed: ${err?.code || err?.message || 'Check Firestore Rules.'}`, 'amber');
             }
         }
 
