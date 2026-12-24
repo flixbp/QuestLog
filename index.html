@@ -3887,13 +3887,52 @@
             } catch (err) {
                 console.error('Sign-in error:', err);
                 const code = err?.code || '';
-                if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-                    await signInWithRedirect(auth, googleProvider);
-                    return;
+                if (
+                    code === 'auth/popup-blocked' ||
+                    code === 'auth/operation-not-supported-in-this-environment' ||
+                    code === 'auth/internal-error'
+                ) {
+                    try {
+                        await signInWithRedirect(auth, googleProvider);
+                        return;
+                    } catch (redirErr) {
+                        console.error('Redirect fallback error:', redirErr);
+                        showToast(`Sign-in failed: ${redirErr?.code || code}`, 'amber');
+                        return;
+                    }
                 }
                 showToast(`Sign-in failed: ${code || 'cancelled or blocked.'}`, 'amber');
             }
         };
+
+        window.signOutAccount = async () => {
+            try {
+                closePagesMenu();
+                await signOut(auth);
+                showToast('Signed out.', 'indigo');
+            } catch (err) {
+                console.error('Sign-out error:', err);
+                showToast('Could not sign out.', 'amber');
+            }
+        };
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            const signedOutEl = document.getElementById('auth-signed-out');
+            const signedInEl = document.getElementById('auth-signed-in');
+            const emailEl = document.getElementById('auth-user-email');
+
+            if (user) {
+                if (signedOutEl) signedOutEl.classList.add('hidden');
+                if (signedInEl) signedInEl.classList.remove('hidden');
+                if (emailEl) emailEl.innerText = user.email || user.displayName || 'Signed in';
+                loadCloudState(user);
+            } else {
+                if (signedOutEl) signedOutEl.classList.remove('hidden');
+                if (signedInEl) signedInEl.classList.add('hidden');
+                if (emailEl) emailEl.innerText = '';
+            }
+        });
 
         getRedirectResult(auth).catch((err) => {
             console.error('Redirect sign-in error:', err);
