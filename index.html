@@ -65,6 +65,40 @@
             animation: viewEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
+        /* Smooth Quest List / Grid Switch Transition */
+        #quests-list {
+            transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #quests-list.quest-layout-switching {
+            opacity: 0;
+            transform: translateY(6px) scale(0.988);
+        }
+
+        /* Sliding Pill for List / Grid Toggle */
+        #quest-view-pill {
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Seamless Realm Theme Cross-Fade */
+        body,
+        header,
+        #pages-menu-dropdown,
+        #theme-toggle-btn {
+            transition: background-color 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                        color 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                        border-color 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #theme-toggle-btn.theme-btn-fading {
+            opacity: 0.4;
+            transform: scale(0.97);
+        }
+        #theme-toggle-btn {
+            transition: opacity 0.18s ease, transform 0.18s ease,
+                        background-color 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                        color 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                        border-color 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
         /* Subtle pulsing ring for current level on progression map */
         @keyframes mapPulse {
             0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.55); }
@@ -481,6 +515,11 @@
         body.theme-dawn #timer-overlay {
             background-color: #f6efe2 !important;
         }
+        body.theme-dawn #theme-toggle-btn span.rounded-full {
+            background-color: rgba(217, 119, 6, 0.14) !important;
+            border: 1px solid rgba(217, 119, 6, 0.28) !important;
+            color: #92400e !important;
+        }
         body.theme-dawn .bg-gradient-to-r.from-indigo-500,
         body.theme-dawn .bg-indigo-600 {
             color: #ffffff !important;
@@ -732,7 +771,7 @@
                                     <i data-lucide="map" class="w-4 h-4 shrink-0"></i> Rank Map
                                 </button>
                                 <!-- Manual Theme Toggle (Always Available) -->
-                                <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" class="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 transition mt-1">
+                                <button type="button" id="theme-toggle-btn" onclick="toggleTheme(event)" class="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 transition mt-1">
                                     <span class="flex items-center gap-2.5">
                                         <i data-lucide="sun" id="theme-toggle-icon" class="w-4 h-4 shrink-0"></i>
                                         <span id="theme-toggle-label">Dawn Realm</span>
@@ -797,6 +836,15 @@
                             <option value="difficulty">Sort: Difficulty</option>
                             <option value="due">Sort: Due Soonest</option>
                         </select>
+                        <div class="relative flex items-center bg-cardDark border border-white/10 rounded-xl p-1 gap-1 shrink-0" role="group" aria-label="Quest View Mode">
+                            <span id="quest-view-pill" aria-hidden="true" class="pointer-events-none absolute top-1 left-1 w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-500/35"></span>
+                            <button type="button" id="quest-view-list-btn" onclick="setQuestViewMode('list')" title="List view" class="relative z-10 w-7 h-7 flex items-center justify-center rounded-lg transition-colors">
+                                <i data-lucide="list" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" id="quest-view-grid-btn" onclick="setQuestViewMode('grid')" title="2-column grid view" class="relative z-10 w-7 h-7 flex items-center justify-center rounded-lg transition-colors">
+                                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1535,6 +1583,7 @@
             longestStreak: 1,
             lastStreakDate: null,
             themePreference: 'auto', // 'auto' | 'dark' | 'dawn'
+            questViewMode: 'list', // 'list' | 'grid'
             stats: {
                 questsCompleted: 0,
                 totalGoldEarned: 0,
@@ -1838,12 +1887,22 @@
             }
         }
 
-        function toggleTheme() {
+        function toggleTheme(event) {
+            if (event) event.stopPropagation();
             const isCurrentlyDawn = document.body.classList.contains('theme-dawn');
+            const toggleBtn = document.getElementById('theme-toggle-btn');
+
+            if (toggleBtn) toggleBtn.classList.add('theme-btn-fading');
+
             state.themePreference = isCurrentlyDawn ? 'dark' : 'dawn';
             saveState();
-            applyRealmTheme();
-            lucide.createIcons();
+
+            setTimeout(() => {
+                applyRealmTheme();
+                lucide.createIcons();
+                if (toggleBtn) toggleBtn.classList.remove('theme-btn-fading');
+            }, 140);
+
             showToast(isCurrentlyDawn ? 'Switched to Dusk Realm theme!' : 'Switched to Dawn Realm theme!', 'amber');
         }
 
@@ -1893,7 +1952,60 @@
 
         const DIFFICULTY_RANK = { Easy: 1, Medium: 2, Hard: 3, Epic: 4, Debug50: 5 };
 
+        let questViewSwitchTimer = null;
+        function setQuestViewMode(mode) {
+            const nextMode = mode === 'grid' ? 'grid' : 'list';
+            if (state.questViewMode === nextMode) return;
+            state.questViewMode = nextMode;
+            saveState();
+
+            const list = document.getElementById('quests-list');
+            if (!list) {
+                renderQuests();
+                return;
+            }
+
+            if (questViewSwitchTimer) clearTimeout(questViewSwitchTimer);
+            updateQuestViewModeUI(true); // slide the pill immediately on click
+            list.classList.add('quest-layout-switching');
+
+            questViewSwitchTimer = setTimeout(() => {
+                renderQuests();
+                requestAnimationFrame(() => {
+                    list.classList.remove('quest-layout-switching');
+                });
+            }, 180);
+        }
+
+        function updateQuestViewModeUI(pillOnly = false) {
+            const list = document.getElementById('quests-list');
+            const pill = document.getElementById('quest-view-pill');
+            const listBtn = document.getElementById('quest-view-list-btn');
+            const gridBtn = document.getElementById('quest-view-grid-btn');
+            const isGrid = state.questViewMode === 'grid';
+
+            if (pill) {
+                pill.style.transform = isGrid ? 'translateX(32px)' : 'translateX(0px)';
+            }
+            if (!pillOnly && list) {
+                list.className = isGrid
+                    ? 'grid grid-cols-1 md:grid-cols-2 gap-3.5'
+                    : 'grid grid-cols-1 gap-3.5';
+            }
+            if (listBtn) {
+                listBtn.className = !isGrid
+                    ? 'relative z-10 w-7 h-7 flex items-center justify-center rounded-lg text-amber-300 transition-colors'
+                    : 'relative z-10 w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-white transition-colors';
+            }
+            if (gridBtn) {
+                gridBtn.className = isGrid
+                    ? 'relative z-10 w-7 h-7 flex items-center justify-center rounded-lg text-amber-300 transition-colors'
+                    : 'relative z-10 w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-white transition-colors';
+            }
+        }
+
         function renderQuests() {
+            updateQuestViewModeUI();
             const list = document.getElementById('quests-list');
             const filter = document.getElementById('category-filter').value;
             const sortBy = document.getElementById('quest-sort')?.value || 'default';
@@ -1927,7 +2039,7 @@
 
             if (filtered.length === 0) {
                 list.innerHTML = `
-                    <div class="bg-cardDark/60 border border-dashed border-white/10 rounded-2xl p-10 text-center">
+                    <div class="${state.questViewMode === 'grid' ? 'md:col-span-2 ' : ''}bg-cardDark/60 border border-dashed border-white/10 rounded-2xl p-10 text-center">
                         <i data-lucide="compass" class="w-8 h-8 text-slate-600 mx-auto mb-3"></i>
                         <p class="font-display font-semibold text-slate-300">No matching quests</p>
                         <p class="text-xs text-slate-500 mt-1">Try adjusting your search or filter, or create a new quest.</p>
