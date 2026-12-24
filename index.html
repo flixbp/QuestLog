@@ -508,7 +508,8 @@
                     <!-- Right Controls: Stats Pill + Top-Right Pages Menu -->
                     <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
                         <!-- Stats Pill (Level & XP Accumulated) -->
-                        <div class="h-10 sm:h-11 flex items-center gap-2.5 bg-cardDark/85 border border-white/10 rounded-2xl px-2.5 sm:px-3.5 backdrop-blur-md shadow-inner shadow-white/[0.03]">
+                        <button type="button" onclick="switchTab('ladder')" title="View Rank & Rewards Map"
+                            class="h-10 sm:h-11 flex items-center gap-2.5 bg-cardDark/85 hover:bg-white/10 border border-white/10 hover:border-amber-500/35 rounded-2xl px-2.5 sm:px-3.5 backdrop-blur-md shadow-inner shadow-white/[0.03] transition active:scale-95 cursor-pointer text-left">
                             <!-- Level Ring + XP -->
                             <div class="flex items-center gap-2">
                                 <div class="relative w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center shrink-0">
@@ -524,7 +525,7 @@
                                     <div id="header-xp-text" class="text-[11px] font-semibold text-emerald-400 tabular-nums whitespace-nowrap">0 Total XP</div>
                                 </div>
                             </div>
-                        </div>
+                        </button>
 
                         <!-- Top-Right Pages Menu Dropdown -->
                         <div class="relative">
@@ -549,6 +550,9 @@
                                 </button>
                                 <button onclick="switchTab('shop')" data-tab="shop" class="nav-tab w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
                                     <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0"></i> Reward Shop
+                                </button>
+                                <button onclick="switchTab('unlocked')" data-tab="unlocked" class="nav-tab w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                                    <i data-lucide="package-open" class="w-4 h-4 shrink-0"></i> Unlocked Rewards
                                 </button>
                                 <button onclick="switchTab('ladder')" data-tab="ladder" class="nav-tab w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
                                     <i data-lucide="map" class="w-4 h-4 shrink-0"></i> Rank Map
@@ -605,6 +609,21 @@
                 <div id="rewards-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
             </section>
 
+            <!-- VIEW 2B: UNLOCKED REWARDS -->
+            <section id="view-unlocked" class="tab-view hidden">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                    <div>
+                        <h2 class="font-display font-bold text-2xl text-white">Unlocked Rewards</h2>
+                        <p class="text-sm text-slate-400 mt-0.5">Your collection of redeemed rewards ready to enjoy.</p>
+                    </div>
+                    <button onclick="switchTab('shop')" class="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition whitespace-nowrap">
+                        <i data-lucide="shopping-bag" class="w-4 h-4 text-amber-400"></i> Visit Shop
+                    </button>
+                </div>
+
+                <div id="unlocked-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </section>
+
             <!-- VIEW 3: RANK & REWARDS MAP (LVL 1 - 100) -->
             <section id="view-ladder" class="tab-view hidden">
                 <div class="mb-6">
@@ -627,8 +646,9 @@
 
                 <!-- Winding Progression Map -->
                 <div class="relative max-w-3xl mx-auto py-4">
-                    <!-- Static Dotted Trail Line -->
-                    <div class="absolute left-6 sm:left-1/2 top-4 bottom-4 sm:-translate-x-1/2 border-l-2 border-dotted border-slate-700/80 pointer-events-none"></div>
+                    <!-- Static Dotted Trail Line (evenly spaced from top to bottom) -->
+                    <div class="absolute left-6 sm:left-1/2 top-4 bottom-4 w-0.5 -translate-x-1/2 pointer-events-none"
+                        style="background-image: repeating-linear-gradient(to bottom, rgba(71, 85, 105, 0.85) 0px, rgba(71, 85, 105, 0.85) 4px, transparent 4px, transparent 10px);"></div>
                     <div id="ladder-map" class="space-y-6 relative z-10"></div>
                 </div>
             </section>
@@ -877,6 +897,74 @@
         </div>
     </div>
 
+    <!-- 10-SECOND HOLD-TO-DELETE QUEST CONFIRMATION MODAL -->
+    <div id="delete-quest-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-cardDark border border-rose-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto mb-4">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-display font-bold text-lg text-white mb-1">Delete Quest?</h3>
+            <p class="text-sm text-slate-400 mb-6">Are you sure you want to permanently remove <span id="delete-quest-name" class="text-white font-semibold">this quest</span>? Hold for 10 seconds to confirm.</p>
+
+            <button id="hold-delete-btn" type="button"
+                onmousedown="startHoldDeleteTimer(event)" onmouseup="cancelHoldDeleteTimer()" onmouseleave="cancelHoldDeleteTimer()"
+                ontouchstart="startHoldDeleteTimer(event)" ontouchend="cancelHoldDeleteTimer()" ontouchcancel="cancelHoldDeleteTimer()"
+                class="relative w-full overflow-hidden bg-slate-800 border border-rose-500/40 text-rose-300 font-semibold text-sm py-3 rounded-xl select-none cursor-pointer transition mb-3">
+                <div id="hold-delete-progress-bar" class="absolute inset-y-0 left-0 bg-rose-600/80 w-0 transition-none pointer-events-none"></div>
+                <span id="hold-delete-label" class="relative z-10 tabular-nums">Hold for 10s to Delete</span>
+            </button>
+
+            <button type="button" onclick="closeDeleteQuestModal()" class="w-full py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                Cancel
+            </button>
+        </div>
+    </div>
+
+    <!-- 5-SECOND HOLD-TO-DELETE REWARD CONFIRMATION MODAL -->
+    <div id="delete-reward-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-cardDark border border-rose-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto mb-4">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-display font-bold text-lg text-white mb-1">Delete Reward?</h3>
+            <p class="text-sm text-slate-400 mb-6">Are you sure you want to permanently remove <span id="delete-reward-name" class="text-white font-semibold">this reward</span>? Hold for 5 seconds to confirm.</p>
+
+            <button id="hold-delete-reward-btn" type="button"
+                onmousedown="startHoldDeleteRewardTimer(event)" onmouseup="cancelHoldDeleteRewardTimer()" onmouseleave="cancelHoldDeleteRewardTimer()"
+                ontouchstart="startHoldDeleteRewardTimer(event)" ontouchend="cancelHoldDeleteRewardTimer()" ontouchcancel="cancelHoldDeleteRewardTimer()"
+                class="relative w-full overflow-hidden bg-slate-800 border border-rose-500/40 text-rose-300 font-semibold text-sm py-3 rounded-xl select-none cursor-pointer transition mb-3">
+                <div id="hold-delete-reward-progress-bar" class="absolute inset-y-0 left-0 bg-rose-600/80 w-0 transition-none pointer-events-none"></div>
+                <span id="hold-delete-reward-label" class="relative z-10 tabular-nums">Hold for 5s to Delete</span>
+            </button>
+
+            <button type="button" onclick="closeDeleteRewardModal()" class="w-full py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                Cancel
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL: CONFIRM REWARD REDEMPTION -->
+    <div id="redeem-confirm-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-[#15121d] border border-amber-500/35 rounded-2xl w-full max-w-sm p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto mb-4">
+                <i data-lucide="gift" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-display font-bold text-lg text-white mb-1">Redeem Reward?</h3>
+            <p class="text-sm text-slate-400 mb-5">
+                Spend <span id="rc-cost" class="text-amber-400 font-bold tabular-nums">0 G</span> to unlock
+                <span id="rc-title" class="text-white font-semibold">this reward</span>?
+            </p>
+            <div class="flex gap-2.5">
+                <button type="button" onclick="closeRedeemConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold text-sm transition">
+                    Cancel
+                </button>
+                <button type="button" onclick="confirmRedeemReward()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition">
+                    Redeem
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- TOAST CONTAINER -->
     <div id="toast-container" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
@@ -906,8 +994,16 @@
         ];
 
         function getXpNeeded(level) {
-            // 50 XP for LVL 1→2, +50 XP for each subsequent level
-            return level * 50;
+            // Balanced for ~100 XP/day to reach LVL 100 in ~365 days, rounded up to the nearest 5
+            // LVL 99→100 is adjusted so LVL 100 lands on a clean 36,700 Total XP
+            if (level === 99) {
+                let sumBefore99 = 0;
+                for (let l = 1; l < 99; l++) {
+                    sumBefore99 += Math.ceil((50 + (l - 1) * 6.5) / 5) * 5;
+                }
+                return Math.max(5, 36700 - sumBefore99);
+            }
+            return Math.ceil((50 + (level - 1) * 6.5) / 5) * 5;
         }
 
         function getTotalXpForLevel(targetLevel) {
@@ -998,6 +1094,7 @@
                 { id: 102, title: '1 Hour of Gaming', cost: 75, notes: 'Guilt-free gaming session.' },
                 { id: 103, title: 'Movie Night', cost: 150, notes: 'Pick a film and enjoy some snacks.' }
             ],
+            unlockedRewards: [],
             history: []
         };
 
@@ -1015,6 +1112,7 @@
                     ...parsed,
                     quests: Array.isArray(parsed.quests) ? parsed.quests : DEFAULT_STATE.quests,
                     rewards: Array.isArray(parsed.rewards) ? parsed.rewards : DEFAULT_STATE.rewards,
+                    unlockedRewards: Array.isArray(parsed.unlockedRewards) ? parsed.unlockedRewards : [],
                     history: Array.isArray(parsed.history) ? parsed.history : []
                 };
             } catch {
@@ -1034,6 +1132,7 @@
         const PAGE_LABELS = {
             quests: 'Active Quests',
             shop: 'Reward Shop',
+            unlocked: 'Unlocked Rewards',
             ladder: 'Rank Map',
             history: 'Quest History'
         };
@@ -1089,6 +1188,7 @@
             renderHeader();
             renderQuests();
             renderRewards();
+            renderUnlocked();
             renderLadder();
             renderHistory();
             lucide.createIcons();
@@ -1243,58 +1343,100 @@
             }).join('');
         }
 
+        function renderUnlocked() {
+            const list = document.getElementById('unlocked-list');
+            if (!list) return;
+            if (!state.unlockedRewards || state.unlockedRewards.length === 0) {
+                list.innerHTML = `
+                    <div class="col-span-full bg-cardDark/60 border border-dashed border-white/10 rounded-2xl p-10 text-center">
+                        <i data-lucide="package-open" class="w-8 h-8 text-slate-600 mx-auto mb-3"></i>
+                        <p class="font-display font-semibold text-slate-300">No unlocked rewards yet</p>
+                        <p class="text-xs text-slate-500 mt-1">Redeem a reward from the shop to add it here.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = state.unlockedRewards.map(r => `
+                <div class="bg-cardDark/90 border rounded-2xl p-5 flex flex-col justify-between gap-4 transition ${
+                    r.used ? 'border-white/5 opacity-55' : 'border-amber-500/30 shadow-lg shadow-amber-500/5'
+                }">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                                r.used
+                                    ? 'text-slate-400 bg-white/5 border-white/10'
+                                    : 'text-amber-300 bg-amber-500/15 border-amber-500/30'
+                            }">
+                                <i data-lucide="${r.used ? 'check' : 'sparkles'}" class="w-3 h-3 shrink-0"></i>
+                                ${r.used ? 'Used' : 'Unlocked'}
+                            </span>
+                            <button onclick="deleteUnlockedReward(${r.id})" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition" title="Remove">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <h3 class="font-display font-bold text-base text-white ${r.used ? 'line-through text-slate-400' : ''}">${escapeHtml(r.title)}</h3>
+                        ${r.notes ? `<p class="text-xs text-slate-400 mt-1">${escapeHtml(r.notes)}</p>` : ''}
+                        <p class="text-[11px] text-slate-500 mt-2">Unlocked ${escapeHtml(r.unlockedAt || '')} • ${r.cost} G</p>
+                    </div>
+                    <button onclick="toggleUnlockedUsed(${r.id})" class="w-full py-2.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition ${
+                        r.used
+                            ? 'bg-white/5 hover:bg-white/10 text-slate-300'
+                            : 'bg-emerald-600/20 hover:bg-emerald-500 text-emerald-400 hover:text-white border border-emerald-500/30'
+                    }">
+                        <i data-lucide="${r.used ? 'rotate-ccw' : 'check-circle-2'}" class="w-3.5 h-3.5"></i>
+                        ${r.used ? 'Mark Unused' : 'Mark as Used'}
+                    </button>
+                </div>
+            `).join('');
+        }
+
         function renderLadder() {
-            const container = document.getElementById('ladder-map');
+            const mapEl = document.getElementById('ladder-map');
+            if (!mapEl) return;
 
-            const milestones = [1];
-            for (let lvl = 5; lvl <= MAX_LEVEL; lvl += 5) milestones.push(lvl);
+            const levels = [];
+            for (let l = 1; l <= MAX_LEVEL; l++) {
+                levels.push(l);
+            }
 
-            container.innerHTML = milestones.map((lvl, idx) => {
+            mapEl.innerHTML = levels.map((lvl, idx) => {
                 const isReached = state.level >= lvl;
-                const isCurrent = state.level >= lvl && (idx === milestones.length - 1 || state.level < milestones[idx + 1]);
-                const bonus = lvl === 1 ? 0 : getMilestoneGold(lvl);
+                const isCurrent = state.level === lvl;
+                const isRight = idx % 2 === 1;
                 const rank = getRankTitle(lvl);
+                const bonus = getMilestoneGold(lvl);
+                const isMilestone = bonus > 0;
                 const totalXp = getTotalXpForLevel(lvl);
                 const nextLvlXp = lvl < MAX_LEVEL ? getXpNeeded(lvl) : 0;
-                const isRight = idx % 2 === 1;
 
-                // Mini progress bar inside the current milestone card toward the next milestone
-                let currentPct = 0;
-                if (isCurrent && idx < milestones.length - 1) {
-                    const startXp = getTotalXpForLevel(lvl);
-                    const endXp = getTotalXpForLevel(milestones[idx + 1]);
-                    const myTotalXp = getTotalXpForLevel(state.level) + state.xp;
-                    currentPct = Math.min(100, Math.max(0, ((myTotalXp - startXp) / (endXp - startXp)) * 100));
-                }
+                const nodeClasses = isCurrent
+                    ? `bg-amber-400 ${isMilestone ? 'border-amber-100 ring-2 ring-amber-400/70 shadow-lg shadow-amber-400/50' : 'border-amber-200'} map-node-current`
+                    : isReached
+                        ? `bg-emerald-500 ${isMilestone ? 'border-amber-300 ring-2 ring-amber-400/50 shadow-md shadow-amber-500/30' : 'border-emerald-200'}`
+                        : isMilestone
+                            ? 'bg-slate-900 border-amber-400/90 ring-2 ring-amber-500/35 shadow-md shadow-amber-500/20'
+                            : 'bg-slate-900 border-slate-600';
+
+                const cardClasses = isCurrent
+                    ? 'bg-amber-500/10 border-amber-400/75 ring-1 ring-amber-400/30 shadow-lg shadow-amber-500/15'
+                    : isMilestone
+                        ? isReached
+                            ? 'bg-gradient-to-br from-amber-500/10 to-cardDark/90 border-amber-400/60 ring-1 ring-amber-400/25 shadow-md shadow-amber-500/10'
+                            : 'bg-gradient-to-br from-amber-500/[0.06] to-cardDark/70 border-amber-500/50 ring-1 ring-amber-500/20 shadow-md shadow-amber-500/10 opacity-90'
+                        : isReached
+                            ? 'bg-cardDark/90 border-emerald-500/25'
+                            : 'bg-cardDark/55 border-white/10 opacity-75';
 
                 return `
                     <div class="relative flex items-center sm:justify-between ${isRight ? 'sm:flex-row-reverse' : ''}">
                         <!-- Node Circle -->
-                        <div class="absolute left-6 sm:left-1/2 -translate-x-1/2 w-5 h-5 rounded-full border-2 flex items-center justify-center z-10 ${
-                            isCurrent
-                                ? 'bg-amber-400 border-amber-200 map-node-current'
-                                : isReached
-                                    ? 'bg-emerald-500 border-emerald-200'
-                                    : 'bg-slate-900 border-slate-600'
-                        }"></div>
+                        <div class="absolute left-6 sm:left-1/2 -translate-x-1/2 ${isMilestone ? 'w-6 h-6' : 'w-5 h-5'} rounded-full border-2 flex items-center justify-center z-10 ${nodeClasses}"></div>
 
                         <!-- Card -->
-                        <div class="ml-14 sm:ml-0 sm:w-[45%] rounded-2xl border p-4 transition ${
-                            isCurrent
-                                ? 'bg-amber-500/10 border-amber-500/45 shadow-lg shadow-amber-500/10'
-                                : isReached
-                                    ? 'bg-cardDark/90 border-emerald-500/25'
-                                    : 'bg-cardDark/55 border-white/10 opacity-75'
-                        }">
+                        <div class="ml-14 sm:ml-0 sm:w-[45%] rounded-2xl border p-4 transition ${cardClasses}">
                             <div class="flex items-center justify-between gap-2 mb-1">
-                                <span class="font-display font-bold text-sm ${isCurrent ? 'text-amber-300' : isReached ? 'text-emerald-400' : 'text-slate-300'}">LVL ${lvl}</span>
-                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                                    isCurrent
-                                        ? 'bg-amber-500/20 text-amber-300'
-                                        : isReached
-                                            ? 'bg-emerald-500/15 text-emerald-400'
-                                            : 'bg-white/5 text-slate-400'
-                                }">${isCurrent ? 'Current' : isReached ? 'Reached' : 'Locked'}</span>
+                                <span class="font-display font-bold text-sm ${isCurrent ? 'text-amber-300' : isMilestone ? 'text-amber-300' : isReached ? 'text-emerald-400' : 'text-slate-300'}">LVL ${lvl}</span>
                             </div>
                             <p class="text-xs text-slate-300 font-medium">${rank}</p>
                             <p class="text-[11px] font-semibold text-emerald-400/90 mt-1.5 flex items-center gap-1 tabular-nums">
@@ -1304,17 +1446,7 @@
                             ${bonus > 0 ? `
                             <p class="text-xs font-bold text-amber-400 mt-1 flex items-center gap-1">
                                 <i data-lucide="coins" class="w-3.5 h-3.5"></i> +${bonus} G Bonus
-                            </p>` : `<p class="text-[11px] text-slate-500 mt-1">Journey Begins</p>`}
-                            ${isCurrent && idx < milestones.length - 1 ? `
-                            <div class="mt-3 pt-2.5 border-t border-amber-500/20">
-                                <div class="flex justify-between text-[10px] font-semibold text-amber-200/80 mb-1 tabular-nums">
-                                    <span>Progress to LVL ${milestones[idx + 1]}</span>
-                                    <span>${Math.round(currentPct)}%</span>
-                                </div>
-                                <div class="w-full h-1.5 bg-slate-900/80 rounded-full overflow-hidden">
-                                    <div class="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-500" style="width: ${currentPct.toFixed(1)}%"></div>
-                                </div>
-                            </div>` : ''}
+                            </p>` : lvl === 1 ? `<p class="text-[11px] text-slate-500 mt-1">Journey Begins</p>` : ''}
                         </div>
                     </div>
                 `;
@@ -1416,67 +1548,244 @@
         }
 
         // --- Actions: Quests ---
+        function playRewardRedeemAnimation(title, cost) {
+            const cx = window.innerWidth / 2;
+            const cy = window.innerHeight * 0.42;
+
+            // Floating Reward Unlocked badge
+            const badge = document.createElement('div');
+            badge.className = 'completion-float flex items-center gap-2 bg-[#1c160e]/95 border border-amber-400/50 rounded-full px-5 py-2.5 shadow-2xl shadow-amber-500/25 font-display font-bold text-sm max-w-[90vw]';
+            badge.style.left = `${cx}px`;
+            badge.style.top = `${cy}px`;
+            badge.innerHTML = `<span class="text-amber-300 truncate">Unlocked: ${escapeHtml(title)}</span><span class="text-slate-500">•</span><span class="text-rose-400 whitespace-nowrap">-${cost} G</span>`;
+            document.body.appendChild(badge);
+            setTimeout(() => badge.remove(), 1250);
+
+            // Golden gift burst particles
+            const colors = ['#fbbf24', '#f59e0b', '#fef08a', '#fb923c', '#fde68a'];
+            for (let i = 0; i < 20; i++) {
+                const angle = (Math.PI * 2 * i) / 20 + (Math.random() - 0.5) * 0.3;
+                const dist = 60 + Math.random() * 80;
+                const spark = document.createElement('div');
+                spark.className = 'completion-spark';
+                spark.style.left = `${cx}px`;
+                spark.style.top = `${cy}px`;
+                spark.style.background = colors[i % colors.length];
+                spark.style.boxShadow = `0 0 8px ${colors[i % colors.length]}`;
+                spark.style.setProperty('--bx', `${Math.cos(angle) * dist}px`);
+                spark.style.setProperty('--by', `${Math.sin(angle) * dist}px`);
+                document.body.appendChild(spark);
+                setTimeout(() => spark.remove(), 750);
+            }
+        }
+
         function openQuestModal(editId = null) {
             closeAllItemMenus();
             const form = document.getElementById('quest-form');
             form.reset();
+            document.getElementById('q-id').value = editId || '';
+
             if (editId) {
-                const q = state.quests.find(x => x.id === editId);
+                const q = state.quests.find(item => item.id === editId);
                 if (!q) return;
-                document.getElementById('q-id').value = q.id;
+                document.getElementById('quest-modal-title').innerText = 'Edit Quest';
+                document.getElementById('quest-submit-btn').innerText = 'Save Changes';
                 document.getElementById('q-title').value = q.title;
                 document.getElementById('q-category').value = q.category === 'Main Quest' ? 'Main Quest' : 'Side Quest';
                 document.getElementById('q-difficulty').value = q.difficulty;
                 document.getElementById('q-notes').value = q.notes || '';
                 document.getElementById('q-repeat').value = q.repeat || 'none';
                 document.getElementById('q-timer').value = q.timerMinutes || '';
-                document.getElementById('quest-modal-title').innerHTML = `<i data-lucide="pencil" class="w-5 h-5 text-indigo-400 shrink-0"></i> Edit Quest`;
-                document.getElementById('quest-submit-btn').innerText = 'Save Changes';
             } else {
-                document.getElementById('q-id').value = '';
-                document.getElementById('q-repeat').value = 'none';
-                document.getElementById('q-timer').value = '';
-                document.getElementById('quest-modal-title').innerHTML = `<i data-lucide="sword" class="w-5 h-5 text-indigo-400 shrink-0"></i> Create New Quest`;
+                document.getElementById('quest-modal-title').innerText = 'Create New Quest';
                 document.getElementById('quest-submit-btn').innerText = 'Accept Quest';
             }
-            lucide.createIcons();
             openModal('quest-modal');
         }
 
         function handleSaveQuest(e) {
             e.preventDefault();
-            const editId = document.getElementById('q-id').value;
+            const idVal = document.getElementById('q-id').value;
             const title = document.getElementById('q-title').value.trim();
             const category = document.getElementById('q-category').value;
             const difficulty = document.getElementById('q-difficulty').value;
             const notes = document.getElementById('q-notes').value.trim();
             const repeat = document.getElementById('q-repeat').value;
-            const rawTimer = parseInt(document.getElementById('q-timer').value, 10);
-            const timerMinutes = Number.isFinite(rawTimer) && rawTimer > 0 ? Math.min(rawTimer, 240) : null;
+            const timerRaw = document.getElementById('q-timer').value.trim();
+            const timerMinutes = timerRaw ? Math.min(240, Math.max(1, parseInt(timerRaw, 10) || 0)) : null;
 
-            if (editId) {
-                const idx = state.quests.findIndex(q => q.id === Number(editId));
+            if (idVal) {
+                const idx = state.quests.findIndex(q => q.id === Number(idVal));
                 if (idx !== -1) {
                     state.quests[idx] = { ...state.quests[idx], title, category, difficulty, notes, repeat, timerMinutes };
-                    showToast(`Updated Quest: ${title}`, 'indigo');
+                    showToast('Quest updated!', 'indigo');
                 }
             } else {
-                state.quests.unshift({ id: Date.now(), title, category, difficulty, notes, repeat, timerMinutes });
-                showToast(`New Quest Accepted: ${title}`, 'indigo');
+                state.quests.unshift({
+                    id: Date.now(),
+                    title,
+                    category,
+                    difficulty,
+                    notes,
+                    repeat,
+                    timerMinutes
+                });
+                showToast(`Accepted: ${title}`, 'indigo');
             }
 
             saveState();
             renderAll();
             closeModal('quest-modal');
-            e.target.reset();
         }
+
+        let pendingDeleteQuestId = null;
+        let holdDeleteInterval = null;
+        let holdDeleteElapsed = 0;
+        let holdDeleteLastTick = 0;
+        let holdDeleteHolding = false;
+        const HOLD_DELETE_DURATION = 10000;
+        const HOLD_DRAIN_RATE = 1.6; // drains slightly faster than it fills when released
 
         function deleteQuest(id) {
             closeAllItemMenus();
-            state.quests = state.quests.filter(q => q.id !== id);
+            const quest = state.quests.find(q => q.id === id);
+            if (!quest) return;
+            pendingDeleteQuestId = id;
+            document.getElementById('delete-quest-name').innerText = `"${quest.title}"`;
+            resetHoldDeleteTimer();
+            openModal('delete-quest-modal');
+        }
+
+        let pendingRedeemRewardId = null;
+
+        function redeemReward(id) {
+            const reward = state.rewards.find(r => r.id === id);
+            if (!reward) return;
+            if (state.gold < reward.cost) {
+                showToast('Not enough gold yet!', 'amber');
+                return;
+            }
+            pendingRedeemRewardId = id;
+            document.getElementById('rc-title').innerText = reward.title;
+            document.getElementById('rc-cost').innerText = `${reward.cost} G`;
+            openModal('redeem-confirm-modal');
+        }
+
+        function closeRedeemConfirmModal() {
+            pendingRedeemRewardId = null;
+            closeModal('redeem-confirm-modal');
+        }
+
+        function confirmRedeemReward() {
+            const id = pendingRedeemRewardId;
+            closeRedeemConfirmModal();
+            const reward = state.rewards.find(r => r.id === id);
+            if (!reward || state.gold < reward.cost) return;
+
+            state.gold -= reward.cost;
+            state.unlockedRewards.unshift({
+                id: Date.now(),
+                title: reward.title,
+                cost: reward.cost,
+                notes: reward.notes || '',
+                unlockedAt: formatHistoryTimestamp(),
+                used: false
+            });
+            state.history.unshift({
+                type: 'reward',
+                title: `Redeemed: ${reward.title}`,
+                detail: `-${reward.cost} G`,
+                notes: reward.notes || 'Enjoy your reward!',
+                timestamp: formatHistoryTimestamp()
+            });
             saveState();
             renderAll();
-            showToast('Quest removed.', 'amber');
+            playRewardRedeemAnimation(reward.title, reward.cost);
+            showToast(`Unlocked "${reward.title}"! View it in Unlocked Rewards.`, 'amber');
+        }
+
+        function toggleUnlockedUsed(id) {
+            const item = state.unlockedRewards.find(r => r.id === id);
+            if (!item) return;
+            item.used = !item.used;
+            saveState();
+            renderUnlocked();
+            lucide.createIcons();
+        }
+
+        function deleteUnlockedReward(id) {
+            openDeleteRewardModal(id, 'unlocked');
+        }
+
+        function closeDeleteQuestModal() {
+            resetHoldDeleteTimer();
+            pendingDeleteQuestId = null;
+            closeModal('delete-quest-modal');
+        }
+
+        function resetHoldDeleteTimer() {
+            if (holdDeleteInterval) {
+                clearInterval(holdDeleteInterval);
+                holdDeleteInterval = null;
+            }
+            holdDeleteHolding = false;
+            holdDeleteElapsed = 0;
+            const bar = document.getElementById('hold-delete-progress-bar');
+            const label = document.getElementById('hold-delete-label');
+            if (bar) bar.style.width = '0%';
+            if (label) label.innerText = 'Hold for 10s to Delete';
+        }
+
+        function startHoldDeleteTimer(e) {
+            if (e && e.type === 'touchstart') e.preventDefault();
+            if (pendingDeleteQuestId === null) return;
+
+            holdDeleteHolding = true;
+            holdDeleteLastTick = Date.now();
+            if (holdDeleteInterval) return;
+
+            const bar = document.getElementById('hold-delete-progress-bar');
+            const label = document.getElementById('hold-delete-label');
+
+            holdDeleteInterval = setInterval(() => {
+                const now = Date.now();
+                const dt = now - holdDeleteLastTick;
+                holdDeleteLastTick = now;
+
+                if (holdDeleteHolding) {
+                    holdDeleteElapsed = Math.min(HOLD_DELETE_DURATION, holdDeleteElapsed + dt);
+                } else {
+                    holdDeleteElapsed = Math.max(0, holdDeleteElapsed - dt * HOLD_DRAIN_RATE);
+                }
+
+                const pct = Math.min((holdDeleteElapsed / HOLD_DELETE_DURATION) * 100, 100);
+                const remaining = Math.max(0, (HOLD_DELETE_DURATION - holdDeleteElapsed) / 1000).toFixed(1);
+
+                if (bar) bar.style.width = `${pct}%`;
+                if (label) {
+                    label.innerText = holdDeleteElapsed <= 0
+                        ? 'Hold for 10s to Delete'
+                        : holdDeleteHolding
+                            ? `Deleting... ${remaining}s`
+                            : `Hold for 10s to Delete (${remaining}s)`;
+                }
+
+                if (holdDeleteElapsed >= HOLD_DELETE_DURATION) {
+                    const idToDelete = pendingDeleteQuestId;
+                    closeDeleteQuestModal();
+                    state.quests = state.quests.filter(q => q.id !== idToDelete);
+                    saveState();
+                    renderAll();
+                    showToast('Quest deleted.', 'amber');
+                } else if (!holdDeleteHolding && holdDeleteElapsed <= 0) {
+                    resetHoldDeleteTimer();
+                }
+            }, 30);
+        }
+
+        function cancelHoldDeleteTimer() {
+            holdDeleteHolding = false;
+            holdDeleteLastTick = Date.now();
         }
 
         function completeQuest(id) {
@@ -1658,29 +1967,104 @@
         }
 
         function deleteReward(id) {
-            state.rewards = state.rewards.filter(r => r.id !== id);
-            saveState();
-            renderAll();
+            openDeleteRewardModal(id, 'shop');
         }
 
-        function redeemReward(id) {
-            const reward = state.rewards.find(r => r.id === id);
+        // --- 5-Second Hold-to-Delete Reward Logic ---
+        let pendingDeleteRewardId = null;
+        let pendingDeleteRewardSource = 'shop'; // 'shop' | 'unlocked'
+        let holdDeleteRewardInterval = null;
+        let holdDeleteRewardElapsed = 0;
+        let holdDeleteRewardLastTick = 0;
+        let holdDeleteRewardHolding = false;
+        const HOLD_DELETE_REWARD_DURATION = 5000;
+
+        function openDeleteRewardModal(id, source = 'shop') {
+            const list = source === 'unlocked' ? state.unlockedRewards : state.rewards;
+            const reward = list.find(r => r.id === id);
             if (!reward) return;
-            if (state.gold < reward.cost) {
-                showToast('Not enough gold yet!', 'amber');
-                return;
+
+            pendingDeleteRewardId = id;
+            pendingDeleteRewardSource = source;
+            document.getElementById('delete-reward-name').innerText = `"${reward.title}"`;
+            resetHoldDeleteRewardTimer();
+            openModal('delete-reward-modal');
+        }
+
+        function closeDeleteRewardModal() {
+            resetHoldDeleteRewardTimer();
+            pendingDeleteRewardId = null;
+            closeModal('delete-reward-modal');
+        }
+
+        function resetHoldDeleteRewardTimer() {
+            if (holdDeleteRewardInterval) {
+                clearInterval(holdDeleteRewardInterval);
+                holdDeleteRewardInterval = null;
             }
-            state.gold -= reward.cost;
-            state.history.unshift({
-                type: 'reward',
-                title: `Redeemed: ${reward.title}`,
-                detail: `-${reward.cost} G`,
-                notes: reward.notes || 'Enjoy your reward!',
-                timestamp: formatHistoryTimestamp()
-            });
-            saveState();
-            renderAll();
-            showToast(`Redeemed "${reward.title}"!`, 'emerald');
+            holdDeleteRewardHolding = false;
+            holdDeleteRewardElapsed = 0;
+            const bar = document.getElementById('hold-delete-reward-progress-bar');
+            const label = document.getElementById('hold-delete-reward-label');
+            if (bar) bar.style.width = '0%';
+            if (label) label.innerText = 'Hold for 5s to Delete';
+        }
+
+        function startHoldDeleteRewardTimer(e) {
+            if (e && e.type === 'touchstart') e.preventDefault();
+            if (pendingDeleteRewardId === null) return;
+
+            holdDeleteRewardHolding = true;
+            holdDeleteRewardLastTick = Date.now();
+            if (holdDeleteRewardInterval) return;
+
+            const bar = document.getElementById('hold-delete-reward-progress-bar');
+            const label = document.getElementById('hold-delete-reward-label');
+
+            holdDeleteRewardInterval = setInterval(() => {
+                const now = Date.now();
+                const dt = now - holdDeleteRewardLastTick;
+                holdDeleteRewardLastTick = now;
+
+                if (holdDeleteRewardHolding) {
+                    holdDeleteRewardElapsed = Math.min(HOLD_DELETE_REWARD_DURATION, holdDeleteRewardElapsed + dt);
+                } else {
+                    holdDeleteRewardElapsed = Math.max(0, holdDeleteRewardElapsed - dt * HOLD_DRAIN_RATE);
+                }
+
+                const pct = Math.min((holdDeleteRewardElapsed / HOLD_DELETE_REWARD_DURATION) * 100, 100);
+                const remaining = Math.max(0, (HOLD_DELETE_REWARD_DURATION - holdDeleteRewardElapsed) / 1000).toFixed(1);
+
+                if (bar) bar.style.width = `${pct}%`;
+                if (label) {
+                    label.innerText = holdDeleteRewardElapsed <= 0
+                        ? 'Hold for 5s to Delete'
+                        : holdDeleteRewardHolding
+                            ? `Deleting... ${remaining}s`
+                            : `Hold for 5s to Delete (${remaining}s)`;
+                }
+
+                if (holdDeleteRewardElapsed >= HOLD_DELETE_REWARD_DURATION) {
+                    const idToDelete = pendingDeleteRewardId;
+                    const source = pendingDeleteRewardSource;
+                    closeDeleteRewardModal();
+                    if (source === 'unlocked') {
+                        state.unlockedRewards = state.unlockedRewards.filter(r => r.id !== idToDelete);
+                    } else {
+                        state.rewards = state.rewards.filter(r => r.id !== idToDelete);
+                    }
+                    saveState();
+                    renderAll();
+                    showToast('Reward deleted.', 'amber');
+                } else if (!holdDeleteRewardHolding && holdDeleteRewardElapsed <= 0) {
+                    resetHoldDeleteRewardTimer();
+                }
+            }, 30);
+        }
+
+        function cancelHoldDeleteRewardTimer() {
+            holdDeleteRewardHolding = false;
+            holdDeleteRewardLastTick = Date.now();
         }
 
         function clearHistory() {
@@ -1697,7 +2081,9 @@
         let timerInterval = null;
         let timerPaused = false;
         let holdExitInterval = null;
-        let holdExitStartTime = 0;
+        let holdExitElapsed = 0;
+        let holdExitLastTick = 0;
+        let holdExitHolding = false;
         const HOLD_EXIT_DURATION = 5000;
         const TIMER_RING_CIRC = 2 * Math.PI * 96;
 
@@ -1779,49 +2165,73 @@
         }
 
         function openTimerExitModal() {
-            cancelHoldExitTimer();
-            document.getElementById('hold-exit-progress-bar').style.width = '0%';
-            document.getElementById('hold-exit-label').innerText = 'Hold for 5s to Exit';
+            resetHoldExitTimer();
             openModal('timer-exit-modal');
         }
 
         function closeTimerExitModal() {
-            cancelHoldExitTimer();
+            resetHoldExitTimer();
             closeModal('timer-exit-modal');
         }
 
-        function startHoldExitTimer(e) {
-            if (e && e.type === 'touchstart') e.preventDefault();
-            if (holdExitInterval) return;
-
-            holdExitStartTime = Date.now();
-            const bar = document.getElementById('hold-exit-progress-bar');
-            const label = document.getElementById('hold-exit-label');
-
-            holdExitInterval = setInterval(() => {
-                const elapsed = Date.now() - holdExitStartTime;
-                const pct = Math.min((elapsed / HOLD_EXIT_DURATION) * 100, 100);
-                const remaining = Math.max(0, (HOLD_EXIT_DURATION - elapsed) / 1000).toFixed(1);
-
-                bar.style.width = `${pct}%`;
-                label.innerText = `Leaving... ${remaining}s`;
-
-                if (elapsed >= HOLD_EXIT_DURATION) {
-                    stopAndHideTimer();
-                    showToast('Timed quest failed — it remains on your active board.', 'amber');
-                }
-            }, 50);
-        }
-
-        function cancelHoldExitTimer() {
+        function resetHoldExitTimer() {
             if (holdExitInterval) {
                 clearInterval(holdExitInterval);
                 holdExitInterval = null;
             }
+            holdExitHolding = false;
+            holdExitElapsed = 0;
             const bar = document.getElementById('hold-exit-progress-bar');
             const label = document.getElementById('hold-exit-label');
             if (bar) bar.style.width = '0%';
             if (label) label.innerText = 'Hold for 5s to Exit';
+        }
+
+        function startHoldExitTimer(e) {
+            if (e && e.type === 'touchstart') e.preventDefault();
+
+            holdExitHolding = true;
+            holdExitLastTick = Date.now();
+            if (holdExitInterval) return;
+
+            const bar = document.getElementById('hold-exit-progress-bar');
+            const label = document.getElementById('hold-exit-label');
+
+            holdExitInterval = setInterval(() => {
+                const now = Date.now();
+                const dt = now - holdExitLastTick;
+                holdExitLastTick = now;
+
+                if (holdExitHolding) {
+                    holdExitElapsed = Math.min(HOLD_EXIT_DURATION, holdExitElapsed + dt);
+                } else {
+                    holdExitElapsed = Math.max(0, holdExitElapsed - dt * HOLD_DRAIN_RATE);
+                }
+
+                const pct = Math.min((holdExitElapsed / HOLD_EXIT_DURATION) * 100, 100);
+                const remaining = Math.max(0, (HOLD_EXIT_DURATION - holdExitElapsed) / 1000).toFixed(1);
+
+                if (bar) bar.style.width = `${pct}%`;
+                if (label) {
+                    label.innerText = holdExitElapsed <= 0
+                        ? 'Hold for 5s to Exit'
+                        : holdExitHolding
+                            ? `Leaving... ${remaining}s`
+                            : `Hold for 5s to Exit (${remaining}s)`;
+                }
+
+                if (holdExitElapsed >= HOLD_EXIT_DURATION) {
+                    stopAndHideTimer();
+                    showToast('Timed quest failed — it remains on your active board.', 'amber');
+                } else if (!holdExitHolding && holdExitElapsed <= 0) {
+                    resetHoldExitTimer();
+                }
+            }, 30);
+        }
+
+        function cancelHoldExitTimer() {
+            holdExitHolding = false;
+            holdExitLastTick = Date.now();
         }
 
         // --- UI Helpers ---
