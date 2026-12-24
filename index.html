@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QuestLog - Gamified Task Organizer</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['"Space Grotesk"', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif']
+                    },
+                    colors: {
+                        bgDark: '#0b0a0f',
+                        cardDark: '#13111c'
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Google Fonts: Modern Space Grotesk + Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* --- Base & Warm Dark Atmosphere --- */
+        body {
+            background-color: #0b0a0f;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            background-image:
+                radial-gradient(ellipse 80% 50% at 15% -10%, rgba(234, 88, 12, 0.16), transparent 60%),
+                radial-gradient(ellipse 70% 45% at 85% 0%, rgba(220, 38, 38, 0.12), transparent 55%),
+                radial-gradient(ellipse 60% 50% at 50% 110%, rgba(245, 158, 11, 0.10), transparent 60%);
+            background-attachment: fixed;
+        }
+
+        /* Smooth View Transition */
+        @keyframes viewEnter {
+            0% {
+                opacity: 0;
+                transform: translateY(10px) scale(0.992);
+                filter: blur(4px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+                filter: blur(0);
+            }
+        }
+        .view-enter {
+            animation: viewEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Subtle pulsing ring for current level on progression map */
+        @keyframes mapPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+            50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+        }
+        .map-node-current {
+            animation: mapPulse 2.2s ease-in-out infinite;
+        }
+
+        /* --- Quest Completion Burst Animation --- */
+        @keyframes burstParticle {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(calc(-50% + var(--bx)), calc(-50% + var(--by))) scale(0.2);
+            }
+        }
+        .completion-spark {
+            position: fixed;
+            z-index: 90;
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            pointer-events: none;
+            animation: burstParticle 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes floatGain {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -20%) scale(0.8);
+            }
+            20% {
+                opacity: 1;
+                transform: translate(-50%, -60%) scale(1.06);
+            }
+            80% {
+                opacity: 1;
+                transform: translate(-50%, -120%) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -160%) scale(0.95);
+            }
+        }
+        .completion-float {
+            position: fixed;
+            z-index: 95;
+            pointer-events: none;
+            animation: floatGain 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* --- Level Up Celebration Animations --- */
+        @keyframes levelCardPop {
+            0% { opacity: 0; transform: scale(0.72) translateY(18px); }
+            60% { opacity: 1; transform: scale(1.04) translateY(-4px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .levelup-card-anim {
+            animation: levelCardPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes levelShockwave {
+            0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.4); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(2.4); }
+        }
+        .levelup-shockwave {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 180px;
+            height: 180px;
+            border-radius: 999px;
+            border: 3px solid rgba(251, 191, 36, 0.75);
+            pointer-events: none;
+            animation: levelShockwave 0.9s ease-out forwards;
+        }
+
+        @keyframes trophyBounce {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.18) rotate(-8deg); }
+            50% { transform: scale(1.08) rotate(8deg); }
+            75% { transform: scale(1.12) rotate(-4deg); }
+        }
+        .levelup-trophy-anim {
+            animation: trophyBounce 0.85s ease-in-out;
+        }
+
+        /* --- Bootup Splash Screen Animations --- */
+        #boot-splash {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: radial-gradient(circle at 50% 58%, #1d120f 0%, #0b0a0f 70%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.55s ease, visibility 0.55s ease;
+        }
+        #boot-splash.fade-out {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .boot-stage {
+            position: relative;
+            width: 210px;
+            height: 210px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .boot-fissure {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) scaleX(0);
+            width: 140px;
+            height: 14px;
+            border-radius: 50%;
+            background: radial-gradient(ellipse, rgba(251, 146, 60, 0.9) 0%, rgba(239, 68, 68, 0.4) 55%, transparent 75%);
+            opacity: 0;
+            animation: fissureBurst 1.75s ease-out 0.38s forwards;
+        }
+        @keyframes fissureBurst {
+            0% { opacity: 0; transform: translateX(-50%) scaleX(0.2); }
+            20% { opacity: 1; transform: translateX(-50%) scaleX(1.15); }
+            70% { opacity: 0.75; transform: translateX(-50%) scaleX(1); }
+            100% { opacity: 0.3; transform: translateX(-50%) scaleX(0.85); }
+        }
+
+        .boot-flames {
+            position: absolute;
+            inset: -16px -8px 18px -8px;
+            pointer-events: none;
+            opacity: 0;
+            transform-origin: 50% 92%;
+            animation:
+                fireJetBurst 1.45s cubic-bezier(0.22, 1, 0.36, 1) 0.38s forwards;
+        }
+        @keyframes fireJetBurst {
+            0% {
+                opacity: 0;
+                transform: translateY(34px) scaleY(0.18) scaleX(0.65);
+                clip-path: inset(85% 0 0 0);
+            }
+            24% {
+                opacity: 1;
+                transform: translateY(-4px) scaleY(1.18) scaleX(1.06);
+                clip-path: inset(0 0 0 0);
+            }
+            48% {
+                opacity: 0.96;
+                transform: translateY(-18px) scaleY(1.05) scaleX(0.92);
+                clip-path: inset(0 0 18% 0);
+            }
+            74% {
+                opacity: 0.7;
+                transform: translateY(-42px) scaleY(0.88) scaleX(0.72);
+                clip-path: inset(0 0 52% 0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-74px) scaleY(0.55) scaleX(0.42);
+                clip-path: inset(0 0 100% 0);
+            }
+        }
+
+        .flame-jet-left {
+            transform-origin: 24px 62px;
+            animation: jetWhipLeft 0.24s ease-in-out infinite alternate;
+        }
+        .flame-jet-right {
+            transform-origin: 40px 62px;
+            animation: jetWhipRight 0.22s ease-in-out infinite alternate;
+        }
+        @keyframes jetWhipLeft {
+            0% { transform: skewX(-6deg) scaleY(0.88) translateY(2px); }
+            100% { transform: skewX(7deg) scaleY(1.14) translateY(-6px); }
+        }
+        @keyframes jetWhipRight {
+            0% { transform: skewX(6deg) scaleY(0.9) translateY(2px); }
+            100% { transform: skewX(-7deg) scaleY(1.15) translateY(-6px); }
+        }
+        @keyframes flameRise {
+            0% { opacity: 0; transform: translateY(28px) scaleY(0.15) scaleX(0.75); }
+            55% { opacity: 1; transform: translateY(-6px) scaleY(1.08) scaleX(1.03); }
+            100% { opacity: 0.96; transform: translateY(0) scaleY(1) scaleX(1); }
+        }
+        @keyframes flameFlicker {
+            0% { transform: scaleY(0.95) scaleX(0.98) translateY(2px); }
+            100% { transform: scaleY(1.05) scaleX(1.03) translateY(-4px); }
+        }
+
+        .flame-jet-left {
+            transform-origin: 24px 62px;
+            animation: jetWhipLeft 0.32s ease-in-out infinite alternate;
+        }
+        .flame-jet-right {
+            transform-origin: 40px 62px;
+            animation: jetWhipRight 0.29s ease-in-out infinite alternate;
+        }
+        @keyframes jetWhipLeft {
+            0% { transform: skewX(-4deg) scaleY(0.92); }
+            100% { transform: skewX(5deg) scaleY(1.08); }
+        }
+        @keyframes jetWhipRight {
+            0% { transform: skewX(4deg) scaleY(0.94); }
+            100% { transform: skewX(-5deg) scaleY(1.09); }
+        }
+
+        .boot-shield {
+            position: relative;
+            z-index: 2;
+            width: 120px;
+            height: 120px;
+            transform: scale(0.85);
+            opacity: 0;
+            animation:
+                shieldAppear 0.35s ease-out forwards,
+                shieldRecoil 0.3s ease-out 0.38s forwards;
+        }
+        @keyframes shieldAppear {
+            0% { opacity: 0; transform: scale(0.75) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes shieldRecoil {
+            0% { transform: scale(1) rotate(0deg); }
+            30% { transform: scale(0.94) rotate(-5deg) translate(-3px, 2px); }
+            65% { transform: scale(1.03) rotate(2deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        .boot-sword {
+            position: absolute;
+            z-index: 3;
+            width: 132px;
+            height: 132px;
+            opacity: 0;
+            transform-origin: center;
+            animation: swordClank 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+        }
+        @keyframes swordClank {
+            0% { opacity: 0; transform: translate(78px, -78px) rotate(18deg) scale(1.08); }
+            42% { opacity: 1; transform: translate(-2px, 2px) rotate(-6deg) scale(1); }
+            58% { opacity: 1; transform: translate(10px, -10px) rotate(4deg) scale(1.02); }
+            82% { opacity: 1; transform: translate(-1px, 1px) rotate(-2deg) scale(1); }
+            100% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+        }
+
+        .boot-spark {
+            position: absolute;
+            z-index: 4;
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #fef08a 0%, #fb923c 40%, transparent 72%);
+            opacity: 0;
+            transform: scale(0.2);
+            animation: sparkFlash 0.38s ease-out 0.38s forwards;
+            pointer-events: none;
+        }
+        @keyframes sparkFlash {
+            0% { opacity: 0; transform: scale(0.2); }
+            25% { opacity: 1; transform: scale(1.65); }
+            100% { opacity: 0; transform: scale(2.2); }
+        }
+
+        .boot-ember {
+            position: absolute;
+            bottom: 36px;
+            width: 4px;
+            height: 4px;
+            background: #fdba74;
+            box-shadow: 0 0 6px #f97316;
+            opacity: 0;
+            animation: emberRise 1.2s ease-out infinite;
+        }
+        @keyframes emberRise {
+            0% { opacity: 0; transform: translateY(0) scale(1); }
+            20% { opacity: 1; }
+            100% { opacity: 0; transform: translateY(-135px) translateX(var(--dx, 10px)) scale(0.35); }
+        }
+
+        .boot-brand {
+            opacity: 0;
+            transform: translateY(10px);
+            animation: brandReveal 0.45s ease-out 0.62s forwards;
+        }
+        @keyframes brandReveal {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0b0a0f; }
+        ::-webkit-scrollbar-thumb { background: #272335; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3b3450; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-200 selection:bg-amber-500/30 selection:text-amber-200">
+
+    <!-- Ambient Ash & Ember Canvas -->
+    <canvas id="ember-canvas" class="fixed inset-0 pointer-events-none z-0 opacity-60"></canvas>
+
+    <!-- BOOTUP SPLASH ANIMATION -->
+    <div id="boot-splash" aria-hidden="true">
+        <div class="boot-stage">
+            <!-- Ground Fissure Glow -->
+            <div class="boot-fissure"></div>
+
+            <!-- Rising Pixel Embers -->
+            <div class="boot-ember" style="left: 26%; animation-delay: 0.42s; --dx: -14px;"></div>
+            <div class="boot-ember" style="left: 38%; animation-delay: 0.58s; --dx: 8px;"></div>
+            <div class="boot-ember" style="left: 52%; animation-delay: 0.48s; --dx: -6px;"></div>
+            <div class="boot-ember" style="left: 64%; animation-delay: 0.66s; --dx: 16px;"></div>
+            <div class="boot-ember" style="left: 72%; animation-delay: 0.52s; --dx: 10px;"></div>
+
+            <!-- Ground-Erupting 64x64 Pixel Fire Jets -->
+            <svg class="boot-flames" viewBox="0 0 64 64" shape-rendering="crispEdges">
+                <!-- Left Fire Jet -->
+                <g class="flame-jet-left">
+                    <rect x="16" y="42" width="4" height="20" fill="#ea580c" />
+                    <rect x="14" y="34" width="6" height="16" fill="#dc2626" />
+                    <rect x="18" y="28" width="4" height="22" fill="#f97316" />
+                    <rect x="20" y="20" width="3" height="24" fill="#fb923c" />
+                    <rect x="17" y="46" width="3" height="14" fill="#facc15" />
+                    <rect x="12" y="24" width="2" height="6" fill="#f97316" />
+                </g>
+                <!-- Center Main Jet -->
+                <g>
+                    <rect x="25" y="18" width="14" height="44" fill="#dc2626" />
+                    <rect x="27" y="12" width="10" height="48" fill="#ea580c" />
+                    <rect x="29" y="6" width="6" height="52" fill="#f97316" />
+                    <rect x="30" y="18" width="4" height="40" fill="#facc15" />
+                    <rect x="31" y="34" width="2" height="24" fill="#fef08a" />
+                </g>
+                <!-- Right Fire Jet -->
+                <g class="flame-jet-right">
+                    <rect x="44" y="40" width="4" height="22" fill="#ea580c" />
+                    <rect x="44" y="32" width="6" height="18" fill="#dc2626" />
+                    <rect x="42" y="26" width="4" height="24" fill="#f97316" />
+                    <rect x="41" y="18" width="3" height="24" fill="#fb923c" />
+                    <rect x="44" y="46" width="3" height="14" fill="#facc15" />
+                    <rect x="50" y="22" width="2" height="6" fill="#f97316" />
+                </g>
+            </svg>
+
+            <!-- 64x64 Pixel Shield -->
+            <svg class="boot-shield" viewBox="0 0 64 64" shape-rendering="crispEdges">
+                <!-- Outer Gold Border -->
+                <rect x="12" y="8" width="40" height="6" fill="#f59e0b" />
+                <rect x="10" y="12" width="44" height="22" fill="#d97706" />
+                <rect x="14" y="34" width="36" height="8" fill="#b45309" />
+                <rect x="18" y="42" width="28" height="6" fill="#b45309" />
+                <rect x="22" y="48" width="20" height="4" fill="#92400e" />
+                <rect x="26" y="52" width="12" height="4" fill="#92400e" />
+                <rect x="30" y="56" width="4" height="2" fill="#78350f" />
+                <!-- Dark Steel Interior -->
+                <rect x="16" y="12" width="32" height="20" fill="#1e293b" />
+                <rect x="18" y="32" width="28" height="8" fill="#1e293b" />
+                <rect x="22" y="40" width="20" height="6" fill="#0f172a" />
+                <rect x="26" y="46" width="12" height="4" fill="#0f172a" />
+                <rect x="30" y="50" width="4" height="2" fill="#0f172a" />
+                <!-- Left Highlight Bevel -->
+                <rect x="16" y="12" width="16" height="20" fill="#334155" />
+                <rect x="18" y="32" width="14" height="8" fill="#334155" />
+                <rect x="22" y="40" width="10" height="6" fill="#1e293b" />
+                <!-- Emblem Cross -->
+                <rect x="30" y="16" width="4" height="28" fill="#fbbf24" />
+                <rect x="20" y="24" width="24" height="4" fill="#fbbf24" />
+                <rect x="30" y="16" width="2" height="28" fill="#fef08a" />
+                <rect x="20" y="24" width="24" height="2" fill="#fef08a" />
+            </svg>
+
+            <!-- Seamlessly Connected 64x64 Pixel Sword -->
+            <svg class="boot-sword" viewBox="0 0 64 64" shape-rendering="crispEdges">
+                <!-- Connected Diagonal Blade (top-right to crossguard) -->
+                <rect x="46" y="8" width="6" height="6" fill="#e2e8f0" />
+                <rect x="48" y="8" width="4" height="4" fill="#f8fafc" />
+                <rect x="42" y="12" width="8" height="8" fill="#cbd5e1" />
+                <rect x="44" y="12" width="4" height="6" fill="#f8fafc" />
+                <rect x="38" y="16" width="8" height="8" fill="#cbd5e1" />
+                <rect x="40" y="16" width="4" height="6" fill="#f1f5f9" />
+                <rect x="34" y="20" width="8" height="8" fill="#94a3b8" />
+                <rect x="36" y="20" width="4" height="6" fill="#e2e8f0" />
+                <rect x="30" y="24" width="8" height="8" fill="#94a3b8" />
+                <rect x="32" y="24" width="4" height="6" fill="#e2e8f0" />
+                <rect x="26" y="28" width="8" height="8" fill="#64748b" />
+                <rect x="28" y="28" width="4" height="6" fill="#cbd5e1" />
+                <rect x="22" y="32" width="8" height="8" fill="#64748b" />
+                <rect x="24" y="32" width="4" height="6" fill="#cbd5e1" />
+                <!-- Connected Gold Crossguard -->
+                <rect x="14" y="30" width="6" height="6" fill="#f59e0b" />
+                <rect x="18" y="34" width="8" height="8" fill="#fbbf24" />
+                <rect x="24" y="40" width="6" height="6" fill="#f59e0b" />
+                <rect x="28" y="44" width="4" height="4" fill="#b45309" />
+                <!-- Connected Leather Grip -->
+                <rect x="16" y="40" width="6" height="6" fill="#78350f" />
+                <rect x="13" y="43" width="6" height="6" fill="#92400e" />
+                <rect x="10" y="46" width="6" height="6" fill="#78350f" />
+                <!-- Connected Gold Pommel -->
+                <rect x="7" y="49" width="6" height="6" fill="#f59e0b" />
+                <rect x="8" y="50" width="3" height="3" fill="#fef08a" />
+            </svg>
+
+            <!-- Impact Spark Flash -->
+            <div class="boot-spark"></div>
+        </div>
+
+        <div class="boot-brand mt-3 text-center">
+            <h1 class="font-display font-bold text-2xl tracking-wider text-white">
+                QUEST<span class="text-amber-400">LOG</span>
+            </h1>
+        </div>
+    </div>
+
+    <!-- MAIN APP CONTAINER -->
+    <div id="app" class="relative z-10 min-h-screen flex flex-col">
+
+        <!-- Sticky Header with Smooth Bottom Gradient Fade -->
+        <header class="sticky top-0 z-30 bg-[#0b0a0f]/85 backdrop-blur-xl">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-3.5 pb-2.5">
+                <div class="flex items-center justify-between gap-2 sm:gap-4 h-12">
+                    <!-- Brand -->
+                    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-600/20 border border-amber-500/35 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-500/10 shrink-0">
+                            <i data-lucide="swords" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                        </div>
+                        <div class="min-w-0 leading-none">
+                            <h1 class="font-display font-bold text-base sm:text-lg text-white tracking-tight truncate">QuestLog</h1>
+                            <p id="header-rank" class="text-[10px] sm:text-[11px] font-medium text-amber-400/90 mt-1 truncate">Novice Adventurer</p>
+                        </div>
+                    </div>
+
+                    <!-- Right Controls: Stats Pill + Top-Right Pages Menu -->
+                    <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                        <!-- Stats Pill (Level & XP Accumulated) -->
+                        <div class="h-10 sm:h-11 flex items-center gap-2.5 bg-cardDark/85 border border-white/10 rounded-2xl px-2.5 sm:px-3.5 backdrop-blur-md shadow-inner shadow-white/[0.03]">
+                            <!-- Level Ring + XP -->
+                            <div class="flex items-center gap-2">
+                                <div class="relative w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center shrink-0">
+                                    <svg class="w-7 h-7 sm:w-8 sm:h-8 -rotate-90" viewBox="0 0 40 40">
+                                        <circle cx="20" cy="20" r="16" fill="none" stroke="#1e293b" stroke-width="3.5" />
+                                        <circle id="header-xp-ring" cx="20" cy="20" r="16" fill="none" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round"
+                                            stroke-dasharray="100.53" stroke-dashoffset="100.53" class="transition-all duration-500" />
+                                    </svg>
+                                    <span id="header-level" class="absolute font-display font-bold text-[10px] sm:text-[11px] text-white tabular-nums">1</span>
+                                </div>
+                                <div class="leading-tight">
+                                    <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">LVL <span id="header-level-label">1</span></div>
+                                    <div id="header-xp-text" class="text-[11px] font-semibold text-emerald-400 tabular-nums whitespace-nowrap">0 Total XP</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Top-Right Pages Menu Dropdown -->
+                        <div class="relative">
+                            <button id="pages-menu-btn" type="button" onclick="togglePagesMenu(event)" class="h-10 sm:h-11 flex items-center gap-2 bg-cardDark/90 hover:bg-white/10 border border-white/10 rounded-2xl px-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-slate-200 transition active:scale-95">
+                                <i data-lucide="menu" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                                <span id="current-page-label" class="hidden md:inline whitespace-nowrap">Active Quests</span>
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 hidden md:inline shrink-0"></i>
+                            </button>
+
+                            <div id="pages-menu-dropdown" class="hidden absolute right-0 mt-2 w-56 bg-[#16131f]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/50 p-1.5 z-40">
+                                <!-- Gold Balance inside Menu -->
+                                <div class="flex items-center justify-between px-3.5 py-2.5 mb-1 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                                    <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/80">Gold Balance</span>
+                                    <span class="flex items-center gap-1 font-display font-bold text-sm text-amber-300 tabular-nums">
+                                        <i data-lucide="coins" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+                                        <span id="header-gold">0</span>
+                                        <span class="text-[10px] font-medium text-amber-400/70">G</span>
+                                    </span>
+                                </div>
+                                <button onclick="switchTab('quests')" data-tab="quests" class="nav-tab w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                                    <i data-lucide="scroll-text" class="w-4 h-4 shrink-0"></i> Active Quests
+                                </button>
+                                <button onclick="switchTab('shop')" data-tab="shop" class="nav-tab w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                                    <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0"></i> Reward Shop
+                                </button>
+                                <button onclick="switchTab('ladder')" data-tab="ladder" class="nav-tab w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                                    <i data-lucide="map" class="w-4 h-4 shrink-0"></i> Rank Map
+                                </button>
+                                <button onclick="switchTab('history')" data-tab="history" class="nav-tab w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
+                                    <i data-lucide="history" class="w-4 h-4 shrink-0"></i> Quest History
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Smooth fade into body -->
+            <div class="h-4 w-full bg-gradient-to-b from-[#0b0a0f]/85 to-transparent pointer-events-none"></div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pb-16 pt-2">
+
+            <!-- VIEW 1: ACTIVE QUESTS -->
+            <section id="view-quests" class="tab-view view-enter">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                    <div>
+                        <h2 class="font-display font-bold text-2xl text-white">Active Quests</h2>
+                        <p class="text-sm text-slate-400 mt-0.5">Complete tasks to earn XP, gold, and climb to LVL 100.</p>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <select id="category-filter" onchange="renderQuests()" class="bg-cardDark border border-white/10 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-amber-400/60 cursor-pointer">
+                            <option value="All">All Quests</option>
+                            <option value="Main Quest">Main Quest</option>
+                            <option value="Side Quest">Side Quest</option>
+                        </select>
+                        <button onclick="openQuestModal()" class="flex items-center gap-2 bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-400 hover:to-violet-400 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-indigo-500/25 transition active:scale-95 whitespace-nowrap">
+                            <i data-lucide="plus" class="w-4 h-4"></i> New Quest
+                        </button>
+                    </div>
+                </div>
+
+                <div id="quests-list" class="grid grid-cols-1 gap-3.5"></div>
+            </section>
+
+            <!-- VIEW 2: REWARD SHOP -->
+            <section id="view-shop" class="tab-view hidden">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                    <div>
+                        <h2 class="font-display font-bold text-2xl text-white">Reward Shop</h2>
+                        <p class="text-sm text-slate-400 mt-0.5">Spend your hard-earned gold on real-life treats and breaks.</p>
+                    </div>
+                    <button onclick="openRewardModal()" class="flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-amber-500/20 transition active:scale-95 whitespace-nowrap">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Reward
+                    </button>
+                </div>
+
+                <div id="rewards-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </section>
+
+            <!-- VIEW 3: RANK & REWARDS MAP (LVL 1 - 100) -->
+            <section id="view-ladder" class="tab-view hidden">
+                <div class="mb-6">
+                    <h2 class="font-display font-bold text-2xl text-white">Rank & Rewards Map</h2>
+                    <p class="text-sm text-slate-400 mt-0.5">Track your journey from LVL 1 to LVL 100 with milestone gold bonuses every 5 levels.</p>
+                </div>
+
+                <!-- Simplified XP Explanation Card -->
+                <div class="bg-cardDark/90 border border-white/10 rounded-2xl p-5 mb-8 flex items-start gap-4">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display font-bold text-base text-white">How XP Works</h3>
+                        <p class="text-sm text-slate-400 mt-1 leading-relaxed">
+                            Finish quests to earn XP and fill your level bar. Harder quests award more XP and gold. Each new level takes slightly more XP than the last, and every 5 levels grants a milestone gold bonus along the map below.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Winding Progression Map -->
+                <div class="relative max-w-3xl mx-auto py-4">
+                    <!-- Static Dotted Trail Line -->
+                    <div class="absolute left-6 sm:left-1/2 top-4 bottom-4 sm:-translate-x-1/2 border-l-2 border-dotted border-slate-700/80 pointer-events-none"></div>
+                    <div id="ladder-map" class="space-y-6 relative z-10"></div>
+                </div>
+            </section>
+
+            <!-- VIEW 4: QUEST HISTORY -->
+            <section id="view-history" class="tab-view hidden">
+                <div class="flex items-start justify-between gap-4 mb-6">
+                    <div>
+                        <h2 class="font-display font-bold text-2xl text-white">Quest History</h2>
+                        <p class="text-sm text-slate-400 mt-0.5">Click any entry to inspect its details or copy a completed task back to Active Quests.</p>
+                    </div>
+                    <button onclick="clearHistory()" class="shrink-0 whitespace-nowrap mt-0.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition">
+                        Clear Log
+                    </button>
+                </div>
+
+                <div id="history-list" class="space-y-2.5"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL: CREATE / EDIT QUEST -->
+    <div id="quest-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div class="bg-[#15121d]/95 border border-white/10 rounded-3xl w-full max-w-lg p-6 sm:p-7 shadow-2xl">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                        <i data-lucide="sword" class="w-5 h-5"></i>
+                    </div>
+                    <h3 id="quest-modal-title" class="font-display font-bold text-lg text-white flex items-center gap-2">Create New Quest</h3>
+                </div>
+                <button type="button" onclick="closeModal('quest-modal')" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="quest-form" onsubmit="handleSaveQuest(event)" class="space-y-4">
+                <input type="hidden" id="q-id" />
+
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Quest Title</label>
+                    <input type="text" id="q-title" required maxlength="80" placeholder="e.g., Study calculus for 30 minutes"
+                        class="w-full bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:bg-white/[0.06] focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-500/20 transition" />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Category</label>
+                        <select id="q-category" class="w-full bg-[#1a1722] border border-white/10 rounded-2xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-500/20 transition cursor-pointer">
+                            <option value="Main Quest">Main Quest</option>
+                            <option value="Side Quest">Side Quest</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Difficulty</label>
+                        <select id="q-difficulty" class="w-full bg-[#1a1722] border border-white/10 rounded-2xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-500/20 transition cursor-pointer">
+                            <option value="Easy">Easy (+25 XP, +15 G)</option>
+                            <option value="Medium" selected>Medium (+50 XP, +30 G)</option>
+                            <option value="Hard">Hard (+90 XP, +55 G)</option>
+                            <option value="Epic">Epic (+150 XP, +95 G)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Description / Notes</label>
+                    <textarea id="q-notes" rows="3" maxlength="400" placeholder="Add helpful details or sub-steps..."
+                        class="w-full bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:bg-white/[0.06] focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-500/20 transition resize-none"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Repeatable</label>
+                    <select id="q-repeat" class="w-full bg-[#1a1722] border border-white/10 rounded-2xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-500/20 transition cursor-pointer">
+                        <option value="none">One-time (disappears on completion)</option>
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="always">Always repeatable</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Timed Quest <span class="normal-case font-normal text-slate-500">(Optional minutes)</span></label>
+                    <input type="number" id="q-timer" min="1" max="240" placeholder="Leave empty for normal quest, e.g. 25"
+                        class="w-full bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:bg-white/[0.06] focus:border-amber-400/60 focus:ring-2 focus:ring-amber-500/20 transition" />
+                </div>
+
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="closeModal('quest-modal')" class="flex-1 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold text-sm transition">
+                        Cancel
+                    </button>
+                    <button type="submit" id="quest-submit-btn" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-400 hover:to-violet-400 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 transition">
+                        Accept Quest
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD REWARD -->
+    <div id="reward-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div class="bg-[#15121d]/95 border border-white/10 rounded-3xl w-full max-w-md p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="font-display font-bold text-lg text-white flex items-center gap-2">
+                    <i data-lucide="gift" class="w-5 h-5 text-amber-400"></i> Add Custom Reward
+                </h3>
+                <button type="button" onclick="closeModal('reward-modal')" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="reward-form" onsubmit="handleSaveReward(event)" class="space-y-4">
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Reward Title</label>
+                    <input type="text" id="r-title" required maxlength="60" placeholder="e.g., 1 Hour of Gaming"
+                        class="w-full bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/60 transition" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Cost (Gold)</label>
+                    <input type="number" id="r-cost" required min="5" max="10000" value="50"
+                        class="w-full bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-400/60 transition" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Notes</label>
+                    <input type="text" id="r-notes" maxlength="120" placeholder="Optional description..."
+                        class="w-full bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/60 transition" />
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="closeModal('reward-modal')" class="flex-1 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 font-semibold text-sm transition">
+                        Cancel
+                    </button>
+                    <button type="submit" id="reward-submit-btn" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-sm transition">
+                        Add to Shop
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: HISTORY DETAILS -->
+    <div id="history-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+        <div class="bg-[#15121d]/95 border border-white/10 rounded-3xl w-full max-w-md p-6 shadow-2xl">
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                    <span id="hm-badge" class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border mb-2">Entry</span>
+                    <h3 id="hm-title" class="font-display font-bold text-lg text-white leading-snug">History Entry</h3>
+                    <p id="hm-timestamp" class="text-xs text-slate-400 mt-1"></p>
+                </div>
+                <button type="button" onclick="closeModal('history-modal')" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="bg-bgDark/70 border border-slate-800 rounded-2xl p-4 mb-4">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Description</p>
+                <p id="hm-description" class="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap"></p>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 bg-bgDark/80 border border-slate-800 rounded-2xl px-4 py-3 mb-5">
+                <span class="text-xs font-medium text-slate-400" id="hm-meta">Details</span>
+                <span class="text-sm font-display font-bold text-emerald-400 tabular-nums" id="hm-reward"></span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button type="button" id="hm-copy-btn" onclick="copyHistoryTaskToActive()" class="hidden flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="copy-plus" class="w-4 h-4"></i> Copy to Active
+                </button>
+                <button type="button" onclick="closeModal('history-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: LEVEL UP CELEBRATION -->
+    <div id="levelup-modal" class="fixed inset-0 z-[55] hidden items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-hidden">
+        <div id="levelup-fx-layer" class="absolute inset-0 pointer-events-none"></div>
+        <div id="levelup-card" class="relative bg-[#15121d] border border-amber-500/40 rounded-3xl w-full max-w-sm p-7 text-center shadow-2xl shadow-amber-500/20">
+            <div id="levelup-trophy" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-amber-500/30">
+                <i data-lucide="trophy" class="w-8 h-8"></i>
+            </div>
+            <p class="text-xs font-bold uppercase tracking-[0.2em] text-amber-400 mb-1" id="lu-eyebrow">Level Up!</p>
+            <h3 class="font-display font-bold text-3xl text-white mb-2">LVL <span id="lu-level">2</span></h3>
+            <p class="text-sm text-slate-300 mb-5" id="lu-message">You reached a new rank!</p>
+            <div id="lu-bonus-box" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-2xl px-4 py-3 mb-5">
+                <p class="text-xs text-amber-300 font-semibold">Milestone Bonus Earned</p>
+                <p id="lu-bonus-amount" class="font-display font-bold text-xl text-amber-400 mt-0.5">+25 G</p>
+            </div>
+            <button type="button" onclick="closeModal('levelup-modal')" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-bold text-sm transition hover:brightness-110">
+                Continue Questing
+            </button>
+        </div>
+    </div>
+
+    <!-- FULL-SCREEN FOCUS TIMER OVERLAY -->
+    <div id="timer-overlay" class="fixed inset-0 z-[60] hidden flex-col items-center justify-center bg-[#0b0a0f]/98 backdrop-blur-2xl p-6 text-center">
+        <div class="w-full max-w-md flex flex-col items-center">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-400 bg-amber-500/10 border border-amber-500/25 px-3 py-1 rounded-full mb-4">
+                <i data-lucide="timer" class="w-3.5 h-3.5"></i> Timed Quest Active
+            </span>
+            <h2 id="timer-quest-title" class="font-display font-bold text-2xl sm:text-3xl text-white leading-tight break-words mb-8">Quest Title</h2>
+
+            <!-- Circular Countdown Ring -->
+            <div class="relative w-64 h-64 flex items-center justify-center mb-8">
+                <svg class="w-64 h-64 -rotate-90" viewBox="0 0 220 220">
+                    <circle cx="110" cy="110" r="96" fill="none" stroke="#1e293b" stroke-width="10" />
+                    <circle id="timer-ring" cx="110" cy="110" r="96" fill="none" stroke="#f59e0b" stroke-width="10" stroke-linecap="round"
+                        stroke-dasharray="603.19" stroke-dashoffset="0" class="transition-all duration-300 ease-linear" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span id="timer-display" class="font-display font-bold text-5xl sm:text-6xl text-white tabular-nums tracking-tight">25:00</span>
+                    <span id="timer-status" class="text-xs font-semibold uppercase tracking-widest text-emerald-400 mt-2">Focusing</span>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="flex flex-col sm:flex-row gap-3 w-full">
+                <button type="button" id="timer-pause-btn" onclick="toggleTimerPause()" class="flex-1 py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20">
+                    <i data-lucide="pause" class="w-4 h-4"></i> Pause
+                </button>
+                <button type="button" onclick="openTimerExitModal()" class="flex-1 py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 font-semibold text-sm transition flex items-center justify-center gap-2">
+                    <i data-lucide="log-out" class="w-4 h-4"></i> Exit Timer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5-SECOND HOLD-TO-EXIT TIMER CONFIRMATION MODAL -->
+    <div id="timer-exit-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-cardDark border border-rose-500/30 rounded-2xl w-full max-w-sm p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-display font-bold text-lg text-white mb-1">Abandon Timed Quest?</h3>
+            <p class="text-sm text-slate-400 mb-6">If you leave now, this attempt will <span class="text-rose-400 font-semibold">fail</span> and the quest will stay on your active board. Hold for 5 seconds to exit.</p>
+
+            <button id="hold-exit-btn" type="button"
+                onmousedown="startHoldExitTimer(event)" onmouseup="cancelHoldExitTimer()" onmouseleave="cancelHoldExitTimer()"
+                ontouchstart="startHoldExitTimer(event)" ontouchend="cancelHoldExitTimer()" ontouchcancel="cancelHoldExitTimer()"
+                class="relative w-full overflow-hidden bg-slate-800 border border-rose-500/40 text-rose-300 font-semibold text-sm py-3 rounded-xl select-none cursor-pointer transition mb-3">
+                <div id="hold-exit-progress-bar" class="absolute inset-y-0 left-0 bg-rose-600/80 w-0 transition-none pointer-events-none"></div>
+                <span id="hold-exit-label" class="relative z-10 tabular-nums">Hold for 5s to Exit</span>
+            </button>
+
+            <button type="button" onclick="closeTimerExitModal()" class="w-full py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                Stay & Keep Going
+            </button>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <script>
+        // --- Constants & Balance ---
+        const STORAGE_KEY = 'questlog_state_v3';
+        const MAX_LEVEL = 100;
+        const DIFFICULTY_REWARDS = {
+            Easy: { xp: 25, gold: 15, color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25' },
+            Medium: { xp: 50, gold: 30, color: 'text-sky-400 bg-sky-500/10 border-sky-500/25' },
+            Hard: { xp: 90, gold: 55, color: 'text-amber-400 bg-amber-500/10 border-amber-500/25' },
+            Epic: { xp: 150, gold: 95, color: 'text-rose-400 bg-rose-500/10 border-rose-500/25' }
+        };
+
+        const RANKS = [
+            { min: 1, title: 'Novice Adventurer' },
+            { min: 10, title: 'Iron Squire' },
+            { min: 20, title: 'Wandering Scout' },
+            { min: 30, title: 'Guild Vanguard' },
+            { min: 40, title: 'Flameblade Knight' },
+            { min: 50, title: 'Veteran Warden' },
+            { min: 60, title: 'Obsidian Champion' },
+            { min: 70, title: 'Dawnbreaker' },
+            { min: 80, title: 'Mythic Sentinel' },
+            { min: 90, title: 'High Paragon' },
+            { min: 100, title: 'Grand Legend' }
+        ];
+
+        function getXpNeeded(level) {
+            // 50 XP for LVL 1→2, +50 XP for each subsequent level
+            return level * 50;
+        }
+
+        function getTotalXpForLevel(targetLevel) {
+            let total = 0;
+            for (let l = 1; l < targetLevel; l++) {
+                total += getXpNeeded(l);
+            }
+            return total;
+        }
+
+        function getMilestoneGold(level) {
+            return level % 5 === 0 ? level * 5 : 0;
+        }
+
+        function getRankTitle(level) {
+            let title = RANKS[0].title;
+            for (const r of RANKS) {
+                if (level >= r.min) title = r.title;
+            }
+            return title;
+        }
+
+        function formatHistoryTimestamp() {
+            const now = new Date();
+            const datePart = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            const timePart = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+            return `${datePart} • ${timePart}`;
+        }
+
+        function getQuestCooldownInfo(q) {
+            if (!q.lastCompletedAt || (q.repeat !== 'daily' && q.repeat !== 'weekly')) {
+                return { onCooldown: false, label: '' };
+            }
+            const last = new Date(q.lastCompletedAt);
+            const now = new Date();
+
+            if (q.repeat === 'daily') {
+                const nextDay = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+                if (now < nextDay) {
+                    return { onCooldown: true, label: 'Available tomorrow' };
+                }
+            } else if (q.repeat === 'weekly') {
+                const nextWeek = new Date(last.getTime() + 7 * 24 * 60 * 60 * 1000);
+                if (now < nextWeek) {
+                    const daysLeft = Math.ceil((nextWeek - now) / (24 * 60 * 60 * 1000));
+                    return { onCooldown: true, label: daysLeft === 1 ? 'Available in 1 day' : `Available in ${daysLeft} days` };
+                }
+            }
+            return { onCooldown: false, label: '' };
+        }
+
+        // --- Default State ---
+        const DEFAULT_STATE = {
+            level: 1,
+            xp: 0,
+            gold: 50,
+            quests: [
+                {
+                    id: 1,
+                    title: 'Plan today’s top 3 priorities',
+                    category: 'Main Quest',
+                    difficulty: 'Easy',
+                    notes: 'Write down the three most impactful tasks for today.',
+                    repeat: 'daily',
+                    timerMinutes: null
+                },
+                {
+                    id: 2,
+                    title: 'Deep Focus Session',
+                    category: 'Main Quest',
+                    difficulty: 'Medium',
+                    notes: 'Put your phone away and focus until the timer finishes.',
+                    repeat: 'none',
+                    timerMinutes: 25
+                },
+                {
+                    id: 3,
+                    title: 'Go for a 20-minute walk',
+                    category: 'Side Quest',
+                    difficulty: 'Easy',
+                    notes: 'Get some fresh air and reset your mind.',
+                    repeat: 'daily',
+                    timerMinutes: null
+                }
+            ],
+            rewards: [
+                { id: 101, title: 'Coffee / Specialty Drink', cost: 40, notes: 'Treat yourself to a favorite drink.' },
+                { id: 102, title: '1 Hour of Gaming', cost: 75, notes: 'Guilt-free gaming session.' },
+                { id: 103, title: 'Movie Night', cost: 150, notes: 'Pick a film and enjoy some snacks.' }
+            ],
+            history: []
+        };
+
+        let state = loadState();
+        let activeTab = 'quests';
+        let selectedHistoryIndex = null;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return structuredClone(DEFAULT_STATE);
+                const parsed = JSON.parse(raw);
+                return {
+                    ...structuredClone(DEFAULT_STATE),
+                    ...parsed,
+                    quests: Array.isArray(parsed.quests) ? parsed.quests : DEFAULT_STATE.quests,
+                    rewards: Array.isArray(parsed.rewards) ? parsed.rewards : DEFAULT_STATE.rewards,
+                    history: Array.isArray(parsed.history) ? parsed.history : []
+                };
+            } catch {
+                return structuredClone(DEFAULT_STATE);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch {
+                // ignore storage quota errors
+            }
+        }
+
+        // --- Navigation ---
+        const PAGE_LABELS = {
+            quests: 'Active Quests',
+            shop: 'Reward Shop',
+            ladder: 'Rank Map',
+            history: 'Quest History'
+        };
+
+        function togglePagesMenu(event) {
+            event.stopPropagation();
+            const menu = document.getElementById('pages-menu-dropdown');
+            if (!menu) return;
+            const willOpen = menu.classList.contains('hidden');
+            closeAllItemMenus();
+            if (willOpen) menu.classList.remove('hidden');
+        }
+
+        function closePagesMenu() {
+            const menu = document.getElementById('pages-menu-dropdown');
+            if (menu) menu.classList.add('hidden');
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            closeAllItemMenus();
+            closePagesMenu();
+
+            const pageLabel = document.getElementById('current-page-label');
+            if (pageLabel) pageLabel.innerText = PAGE_LABELS[tab] || 'Pages';
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                const isActive = btn.dataset.tab === tab;
+                btn.className = `nav-tab w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                    isActive
+                        ? 'bg-gradient-to-r from-amber-500/20 to-orange-500/15 text-amber-300 border border-amber-500/35 shadow-sm'
+                        : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
+                }`;
+            });
+
+            document.querySelectorAll('.tab-view').forEach(sec => {
+                sec.classList.add('hidden');
+                sec.classList.remove('view-enter');
+            });
+
+            const target = document.getElementById(`view-${tab}`);
+            if (target) {
+                target.classList.remove('hidden');
+                void target.offsetWidth; // trigger reflow for smooth animation
+                target.classList.add('view-enter');
+            }
+
+            lucide.createIcons();
+        }
+
+        // --- Render Functions ---
+        function renderAll() {
+            renderHeader();
+            renderQuests();
+            renderRewards();
+            renderLadder();
+            renderHistory();
+            lucide.createIcons();
+        }
+
+        function renderHeader() {
+            const needed = getXpNeeded(state.level);
+            const pct = state.level >= MAX_LEVEL ? 100 : Math.min((state.xp / needed) * 100, 100);
+            const circ = 2 * Math.PI * 16;
+            const totalAccumulatedXp = getTotalXpForLevel(state.level) + state.xp;
+
+            document.getElementById('header-level').innerText = state.level;
+            document.getElementById('header-level-label').innerText = state.level;
+            document.getElementById('header-rank').innerText = getRankTitle(state.level);
+            document.getElementById('header-xp-text').innerText = state.level >= MAX_LEVEL
+                ? `${totalAccumulatedXp.toLocaleString()} XP (MAX)`
+                : `${totalAccumulatedXp.toLocaleString()} XP`;
+            document.getElementById('header-xp-ring').style.strokeDashoffset = circ * (1 - pct / 100);
+            document.getElementById('header-gold').innerText = state.gold.toLocaleString();
+        }
+
+        function renderQuests() {
+            const list = document.getElementById('quests-list');
+            const filter = document.getElementById('category-filter').value;
+            const filtered = state.quests.filter(q => {
+                const cat = q.category === 'Main Quest' ? 'Main Quest' : 'Side Quest';
+                return filter === 'All' || cat === filter;
+            });
+
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="bg-cardDark/60 border border-dashed border-white/10 rounded-2xl p-10 text-center">
+                        <i data-lucide="compass" class="w-8 h-8 text-slate-600 mx-auto mb-3"></i>
+                        <p class="font-display font-semibold text-slate-300">No active quests here</p>
+                        <p class="text-xs text-slate-500 mt-1">Create a new quest to start earning XP and gold.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = filtered.map(q => {
+                const isMain = q.category === 'Main Quest';
+                const diff = DIFFICULTY_REWARDS[q.difficulty] || DIFFICULTY_REWARDS.Medium;
+                const cooldown = getQuestCooldownInfo(q);
+                const cardBorder = isMain
+                    ? 'border-l-4 border-l-amber-500 bg-gradient-to-r from-amber-500/[0.06] to-cardDark/90'
+                    : 'border-l-4 border-l-indigo-500 bg-gradient-to-r from-indigo-500/[0.06] to-cardDark/90';
+                const catBadge = isMain
+                    ? 'text-amber-300 bg-amber-500/15 border-amber-500/35'
+                    : 'text-indigo-300 bg-indigo-500/15 border-indigo-500/35';
+
+                return `
+                    <div class="relative rounded-2xl border border-white/10 ${cardBorder} p-4 sm:p-5 transition ${cooldown.onCooldown ? 'opacity-45 grayscale-[35%]' : 'hover:border-white/20 hover:shadow-lg hover:shadow-black/30'}">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2 mb-2">
+                                    <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${catBadge}">
+                                        <i data-lucide="${isMain ? 'crown' : 'compass'}" class="w-3 h-3 shrink-0"></i>
+                                        ${isMain ? 'Main Quest' : 'Side Quest'}
+                                    </span>
+                                    <span class="inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${diff.color}">
+                                        ${q.difficulty}
+                                    </span>
+                                    ${q.repeat && q.repeat !== 'none' ? `
+                                    <span class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 shrink-0 whitespace-nowrap">
+                                        <i data-lucide="repeat" class="w-3 h-3 shrink-0"></i>
+                                        ${q.repeat}
+                                    </span>` : ''}
+                                    ${q.timerMinutes ? `
+                                    <span class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border border-amber-500/35 bg-amber-500/15 text-amber-300 shrink-0 whitespace-nowrap">
+                                        <i data-lucide="timer" class="w-3 h-3 shrink-0"></i>
+                                        ${q.timerMinutes}m
+                                    </span>` : ''}
+                                </div>
+                                <h3 class="font-display font-bold text-base sm:text-lg text-white break-words">${escapeHtml(q.title)}</h3>
+                                ${q.notes ? `<p class="text-xs sm:text-sm text-slate-400 mt-1 line-clamp-2">${escapeHtml(q.notes)}</p>` : ''}
+                            </div>
+
+                            <!-- Item Menu -->
+                            <div class="relative shrink-0">
+                                <button onclick="toggleItemMenu(event, 'qmenu-${q.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+                                    <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                                </button>
+                                <div id="qmenu-${q.id}" class="item-menu hidden absolute right-0 mt-1 w-36 bg-[#1b1826] border border-white/10 rounded-xl shadow-xl py-1 z-20">
+                                    <button onclick="openQuestModal(${q.id})" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-white/5 flex items-center gap-2">
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit Quest
+                                    </button>
+                                    <button onclick="deleteQuest(${q.id})" class="w-full text-left px-3 py-2 text-xs text-rose-400 hover:bg-rose-500/10 flex items-center gap-2">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-white/5">
+                            <div class="flex items-center gap-3 text-xs font-semibold tabular-nums whitespace-nowrap">
+                                <span class="text-emerald-400 flex items-center gap-1">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i> +${diff.xp} XP
+                                </span>
+                                <span class="text-amber-400 flex items-center gap-1">
+                                    <i data-lucide="coins" class="w-3.5 h-3.5 shrink-0"></i> +${diff.gold} G
+                                </span>
+                            </div>
+
+                            ${cooldown.onCooldown ? `
+                            <span class="flex items-center gap-1.5 bg-white/5 text-slate-400 border border-white/10 font-semibold text-xs px-3.5 py-2 rounded-xl shrink-0 whitespace-nowrap">
+                                <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0"></i> ${cooldown.label}
+                            </span>` : q.timerMinutes ? `
+                            <button onclick="startQuestTimer(${q.id})" class="flex items-center gap-1.5 bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 font-semibold text-xs px-3.5 py-2 rounded-xl transition active:scale-95 shrink-0 whitespace-nowrap">
+                                <i data-lucide="play" class="w-3.5 h-3.5 shrink-0"></i> Start ${q.timerMinutes}m Timer
+                            </button>` : `
+                            <button onclick="completeQuest(${q.id})" class="flex items-center gap-1.5 bg-emerald-600/20 hover:bg-emerald-500 text-emerald-400 hover:text-white border border-emerald-500/30 font-semibold text-xs px-3.5 py-2 rounded-xl transition active:scale-95 shrink-0 whitespace-nowrap">
+                                <i data-lucide="check" class="w-4 h-4 shrink-0"></i> Complete
+                            </button>`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderRewards() {
+            const list = document.getElementById('rewards-list');
+            if (state.rewards.length === 0) {
+                list.innerHTML = `<div class="col-span-full bg-cardDark/60 border border-dashed border-white/10 rounded-2xl p-10 text-center text-slate-400 text-sm">No rewards in the shop yet. Add one above!</div>`;
+                return;
+            }
+            list.innerHTML = state.rewards.map(r => {
+                const canAfford = state.gold >= r.cost;
+                return `
+                    <div class="bg-cardDark/90 border border-white/10 rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-amber-500/30 transition">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400">
+                                    <i data-lucide="gift" class="w-4 h-4"></i>
+                                </div>
+                                <button onclick="deleteReward(${r.id})" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition" title="Remove reward">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <h3 class="font-display font-bold text-base text-white">${escapeHtml(r.title)}</h3>
+                            ${r.notes ? `<p class="text-xs text-slate-400 mt-1">${escapeHtml(r.notes)}</p>` : ''}
+                        </div>
+                        <button onclick="redeemReward(${r.id})" class="w-full py-2.5 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition ${
+                            canAfford
+                                ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/15'
+                                : 'bg-white/5 text-slate-500 cursor-not-allowed'
+                        }">
+                            <i data-lucide="coins" class="w-3.5 h-3.5"></i> Redeem • ${r.cost} G
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLadder() {
+            const container = document.getElementById('ladder-map');
+
+            const milestones = [1];
+            for (let lvl = 5; lvl <= MAX_LEVEL; lvl += 5) milestones.push(lvl);
+
+            container.innerHTML = milestones.map((lvl, idx) => {
+                const isReached = state.level >= lvl;
+                const isCurrent = state.level >= lvl && (idx === milestones.length - 1 || state.level < milestones[idx + 1]);
+                const bonus = lvl === 1 ? 0 : getMilestoneGold(lvl);
+                const rank = getRankTitle(lvl);
+                const totalXp = getTotalXpForLevel(lvl);
+                const nextLvlXp = lvl < MAX_LEVEL ? getXpNeeded(lvl) : 0;
+                const isRight = idx % 2 === 1;
+
+                // Mini progress bar inside the current milestone card toward the next milestone
+                let currentPct = 0;
+                if (isCurrent && idx < milestones.length - 1) {
+                    const startXp = getTotalXpForLevel(lvl);
+                    const endXp = getTotalXpForLevel(milestones[idx + 1]);
+                    const myTotalXp = getTotalXpForLevel(state.level) + state.xp;
+                    currentPct = Math.min(100, Math.max(0, ((myTotalXp - startXp) / (endXp - startXp)) * 100));
+                }
+
+                return `
+                    <div class="relative flex items-center sm:justify-between ${isRight ? 'sm:flex-row-reverse' : ''}">
+                        <!-- Node Circle -->
+                        <div class="absolute left-6 sm:left-1/2 -translate-x-1/2 w-5 h-5 rounded-full border-2 flex items-center justify-center z-10 ${
+                            isCurrent
+                                ? 'bg-amber-400 border-amber-200 map-node-current'
+                                : isReached
+                                    ? 'bg-emerald-500 border-emerald-200'
+                                    : 'bg-slate-900 border-slate-600'
+                        }"></div>
+
+                        <!-- Card -->
+                        <div class="ml-14 sm:ml-0 sm:w-[45%] rounded-2xl border p-4 transition ${
+                            isCurrent
+                                ? 'bg-amber-500/10 border-amber-500/45 shadow-lg shadow-amber-500/10'
+                                : isReached
+                                    ? 'bg-cardDark/90 border-emerald-500/25'
+                                    : 'bg-cardDark/55 border-white/10 opacity-75'
+                        }">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="font-display font-bold text-sm ${isCurrent ? 'text-amber-300' : isReached ? 'text-emerald-400' : 'text-slate-300'}">LVL ${lvl}</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                                    isCurrent
+                                        ? 'bg-amber-500/20 text-amber-300'
+                                        : isReached
+                                            ? 'bg-emerald-500/15 text-emerald-400'
+                                            : 'bg-white/5 text-slate-400'
+                                }">${isCurrent ? 'Current' : isReached ? 'Reached' : 'Locked'}</span>
+                            </div>
+                            <p class="text-xs text-slate-300 font-medium">${rank}</p>
+                            <p class="text-[11px] font-semibold text-emerald-400/90 mt-1.5 flex items-center gap-1 tabular-nums">
+                                <i data-lucide="sparkles" class="w-3 h-3 shrink-0"></i>
+                                ${totalXp.toLocaleString()} Total XP${nextLvlXp > 0 ? ` <span class="text-slate-500 font-normal">• ${nextLvlXp} to next</span>` : ''}
+                            </p>
+                            ${bonus > 0 ? `
+                            <p class="text-xs font-bold text-amber-400 mt-1 flex items-center gap-1">
+                                <i data-lucide="coins" class="w-3.5 h-3.5"></i> +${bonus} G Bonus
+                            </p>` : `<p class="text-[11px] text-slate-500 mt-1">Journey Begins</p>`}
+                            ${isCurrent && idx < milestones.length - 1 ? `
+                            <div class="mt-3 pt-2.5 border-t border-amber-500/20">
+                                <div class="flex justify-between text-[10px] font-semibold text-amber-200/80 mb-1 tabular-nums">
+                                    <span>Progress to LVL ${milestones[idx + 1]}</span>
+                                    <span>${Math.round(currentPct)}%</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-900/80 rounded-full overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-500" style="width: ${currentPct.toFixed(1)}%"></div>
+                                </div>
+                            </div>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            if (state.history.length === 0) {
+                list.innerHTML = `
+                    <div class="bg-cardDark/60 border border-dashed border-white/10 rounded-2xl p-10 text-center">
+                        <i data-lucide="history" class="w-8 h-8 text-slate-600 mx-auto mb-3"></i>
+                        <p class="font-display font-semibold text-slate-300">No history yet</p>
+                        <p class="text-xs text-slate-500 mt-1">Completed quests, level-ups, and rewards will appear here.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = state.history.map((item, idx) => {
+                const isReward = item.type === 'reward';
+                const isLevel = item.title.startsWith('Leveled Up') || item.title.startsWith('Milestone Reached');
+                const icon = isReward ? 'gift' : isLevel ? 'trophy' : 'check-circle-2';
+                const iconColor = isReward ? 'text-amber-400 bg-amber-500/10' : isLevel ? 'text-purple-400 bg-purple-500/10' : 'text-emerald-400 bg-emerald-500/10';
+
+                return `
+                    <button type="button" onclick="openHistoryModal(${idx})" class="w-full text-left bg-cardDark/80 hover:bg-cardDark border border-white/10 hover:border-white/20 rounded-2xl p-4 flex items-center justify-between gap-3 transition">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl ${iconColor} flex items-center justify-center shrink-0">
+                                <i data-lucide="${icon}" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="font-semibold text-sm text-white truncate">${escapeHtml(item.title)}</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(item.timestamp || '')}</p>
+                            </div>
+                        </div>
+                        <span class="text-xs font-display font-bold ${isReward ? 'text-rose-400' : 'text-emerald-400'} shrink-0 tabular-nums">${escapeHtml(item.detail || '')}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        // --- History Details Modal ---
+        function openHistoryModal(index) {
+            const item = state.history[index];
+            if (!item) return;
+            selectedHistoryIndex = index;
+
+            const isLevelUp = item.title.startsWith('Leveled Up') || item.title.startsWith('Milestone Reached');
+            const isReward = item.type === 'reward';
+            const canCopy = !isLevelUp && !isReward;
+
+            const badge = document.getElementById('hm-badge');
+            badge.innerText = isReward ? 'Reward Redeemed' : isLevelUp ? 'Level Up' : (item.category || 'Quest');
+            badge.className = `inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border mb-2 ${
+                isReward ? 'text-amber-300 bg-amber-500/15 border-amber-500/30'
+                : isLevelUp ? 'text-purple-300 bg-purple-500/15 border-purple-500/30'
+                : 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30'
+            }`;
+
+            document.getElementById('hm-title').innerText = item.title;
+            document.getElementById('hm-timestamp').innerText = item.timestamp || '';
+            document.getElementById('hm-description').innerText = item.notes || (
+                isLevelUp
+                    ? 'You earned enough XP to advance to a new level!'
+                    : 'No description was added for this entry.'
+            );
+            document.getElementById('hm-meta').innerText = item.difficulty ? `Difficulty: ${item.difficulty}` : 'Recorded Entry';
+            document.getElementById('hm-reward').innerText = item.detail || '';
+
+            const copyBtn = document.getElementById('hm-copy-btn');
+            if (copyBtn) copyBtn.classList.toggle('hidden', !canCopy);
+
+            lucide.createIcons();
+            openModal('history-modal');
+        }
+
+        function copyHistoryTaskToActive() {
+            if (selectedHistoryIndex === null) return;
+            const item = state.history[selectedHistoryIndex];
+            if (!item) return;
+
+            const cleanTitle = item.title.replace(/^Completed:\s*/i, '').trim();
+            state.quests.unshift({
+                id: Date.now(),
+                title: cleanTitle,
+                category: item.category === 'Main Quest' ? 'Main Quest' : 'Side Quest',
+                difficulty: DIFFICULTY_REWARDS[item.difficulty] ? item.difficulty : 'Medium',
+                notes: item.notes || '',
+                repeat: 'none',
+                timerMinutes: item.timerMinutes || null
+            });
+
+            saveState();
+            renderAll();
+            closeModal('history-modal');
+            switchTab('quests');
+            showToast(`Copied "${cleanTitle}" back to Active Quests!`, 'indigo');
+        }
+
+        // --- Actions: Quests ---
+        function openQuestModal(editId = null) {
+            closeAllItemMenus();
+            const form = document.getElementById('quest-form');
+            form.reset();
+            if (editId) {
+                const q = state.quests.find(x => x.id === editId);
+                if (!q) return;
+                document.getElementById('q-id').value = q.id;
+                document.getElementById('q-title').value = q.title;
+                document.getElementById('q-category').value = q.category === 'Main Quest' ? 'Main Quest' : 'Side Quest';
+                document.getElementById('q-difficulty').value = q.difficulty;
+                document.getElementById('q-notes').value = q.notes || '';
+                document.getElementById('q-repeat').value = q.repeat || 'none';
+                document.getElementById('q-timer').value = q.timerMinutes || '';
+                document.getElementById('quest-modal-title').innerHTML = `<i data-lucide="pencil" class="w-5 h-5 text-indigo-400 shrink-0"></i> Edit Quest`;
+                document.getElementById('quest-submit-btn').innerText = 'Save Changes';
+            } else {
+                document.getElementById('q-id').value = '';
+                document.getElementById('q-repeat').value = 'none';
+                document.getElementById('q-timer').value = '';
+                document.getElementById('quest-modal-title').innerHTML = `<i data-lucide="sword" class="w-5 h-5 text-indigo-400 shrink-0"></i> Create New Quest`;
+                document.getElementById('quest-submit-btn').innerText = 'Accept Quest';
+            }
+            lucide.createIcons();
+            openModal('quest-modal');
+        }
+
+        function handleSaveQuest(e) {
+            e.preventDefault();
+            const editId = document.getElementById('q-id').value;
+            const title = document.getElementById('q-title').value.trim();
+            const category = document.getElementById('q-category').value;
+            const difficulty = document.getElementById('q-difficulty').value;
+            const notes = document.getElementById('q-notes').value.trim();
+            const repeat = document.getElementById('q-repeat').value;
+            const rawTimer = parseInt(document.getElementById('q-timer').value, 10);
+            const timerMinutes = Number.isFinite(rawTimer) && rawTimer > 0 ? Math.min(rawTimer, 240) : null;
+
+            if (editId) {
+                const idx = state.quests.findIndex(q => q.id === Number(editId));
+                if (idx !== -1) {
+                    state.quests[idx] = { ...state.quests[idx], title, category, difficulty, notes, repeat, timerMinutes };
+                    showToast(`Updated Quest: ${title}`, 'indigo');
+                }
+            } else {
+                state.quests.unshift({ id: Date.now(), title, category, difficulty, notes, repeat, timerMinutes });
+                showToast(`New Quest Accepted: ${title}`, 'indigo');
+            }
+
+            saveState();
+            renderAll();
+            closeModal('quest-modal');
+            e.target.reset();
+        }
+
+        function deleteQuest(id) {
+            closeAllItemMenus();
+            state.quests = state.quests.filter(q => q.id !== id);
+            saveState();
+            renderAll();
+            showToast('Quest removed.', 'amber');
+        }
+
+        function completeQuest(id) {
+            const idx = state.quests.findIndex(q => q.id === id);
+            if (idx === -1) return;
+            const quest = state.quests[idx];
+            if (getQuestCooldownInfo(quest).onCooldown) {
+                showToast('This quest is on cooldown until it resets.', 'amber');
+                return;
+            }
+            const reward = DIFFICULTY_REWARDS[quest.difficulty] || DIFFICULTY_REWARDS.Medium;
+
+            state.xp += reward.xp;
+            state.gold += reward.gold;
+
+            state.history.unshift({
+                type: 'quest',
+                title: `Completed: ${quest.title}`,
+                detail: `+${reward.xp} XP, +${reward.gold} G`,
+                category: quest.category === 'Main Quest' ? 'Main Quest' : 'Side Quest',
+                difficulty: quest.difficulty,
+                notes: quest.notes || '',
+                timerMinutes: quest.timerMinutes || null,
+                timestamp: formatHistoryTimestamp()
+            });
+
+            // Remove quest if one-time, otherwise record completion time for daily/weekly cooldown
+            if (!quest.repeat || quest.repeat === 'none') {
+                state.quests.splice(idx, 1);
+            } else if (quest.repeat === 'daily' || quest.repeat === 'weekly') {
+                quest.lastCompletedAt = Date.now();
+            }
+
+            // Check Level Ups
+            let leveledUp = false;
+            let totalBonusGold = 0;
+            while (state.level < MAX_LEVEL && state.xp >= getXpNeeded(state.level)) {
+                state.xp -= getXpNeeded(state.level);
+                state.level += 1;
+                leveledUp = true;
+
+                const bonus = getMilestoneGold(state.level);
+                if (bonus > 0) {
+                    state.gold += bonus;
+                    totalBonusGold += bonus;
+                    state.history.unshift({
+                        type: 'level',
+                        title: `Milestone Reached: LVL ${state.level}`,
+                        detail: `+${bonus} G`,
+                        notes: `Reached ${getRankTitle(state.level)} rank milestone!`,
+                        timestamp: formatHistoryTimestamp()
+                    });
+                } else {
+                    state.history.unshift({
+                        type: 'level',
+                        title: `Leveled Up: LVL ${state.level}`,
+                        detail: `${getRankTitle(state.level)}`,
+                        notes: `Keep completing quests to reach your next milestone reward every 5 levels.`,
+                        timestamp: formatHistoryTimestamp()
+                    });
+                }
+            }
+
+            saveState();
+            renderAll();
+
+            if (leveledUp) {
+                document.getElementById('lu-level').innerText = state.level;
+                document.getElementById('lu-eyebrow').innerText = totalBonusGold > 0 ? 'Milestone Reached!' : 'Level Up!';
+                document.getElementById('lu-message').innerText = `Rank: ${getRankTitle(state.level)}`;
+                const bonusBox = document.getElementById('lu-bonus-box');
+                if (totalBonusGold > 0) {
+                    bonusBox.classList.remove('hidden');
+                    document.getElementById('lu-bonus-amount').innerText = `+${totalBonusGold} G`;
+                } else {
+                    bonusBox.classList.add('hidden');
+                }
+                openModal('levelup-modal');
+                playLevelUpAnimation();
+            } else {
+                playCompletionBurst(reward.xp, reward.gold);
+                showToast(`+${reward.xp} XP, +${reward.gold} G earned!`, 'emerald');
+            }
+        }
+
+        // --- Completion & Level-Up Visual Effects ---
+        function playCompletionBurst(xp, gold) {
+            const cx = window.innerWidth / 2;
+            const cy = window.innerHeight * 0.42;
+
+            // Floating XP / Gold badge
+            const badge = document.createElement('div');
+            badge.className = 'completion-float flex items-center gap-2.5 bg-[#15121d]/95 border border-emerald-500/45 rounded-full px-4 py-2 shadow-2xl shadow-emerald-500/20 font-display font-bold text-sm';
+            badge.style.left = `${cx}px`;
+            badge.style.top = `${cy}px`;
+            badge.innerHTML = `<span class="text-emerald-400">+${xp} XP</span><span class="text-slate-600">•</span><span class="text-amber-400">+${gold} G</span>`;
+            document.body.appendChild(badge);
+            setTimeout(() => badge.remove(), 1200);
+
+            // Spark particles
+            const colors = ['#34d399', '#fbbf24', '#fb923c', '#fef08a', '#6ee7b7'];
+            for (let i = 0; i < 18; i++) {
+                const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.3;
+                const dist = 55 + Math.random() * 75;
+                const spark = document.createElement('div');
+                spark.className = 'completion-spark';
+                spark.style.left = `${cx}px`;
+                spark.style.top = `${cy}px`;
+                spark.style.background = colors[i % colors.length];
+                spark.style.boxShadow = `0 0 8px ${colors[i % colors.length]}`;
+                spark.style.setProperty('--bx', `${Math.cos(angle) * dist}px`);
+                spark.style.setProperty('--by', `${Math.sin(angle) * dist}px`);
+                document.body.appendChild(spark);
+                setTimeout(() => spark.remove(), 750);
+            }
+        }
+
+        function playLevelUpAnimation() {
+            const card = document.getElementById('levelup-card');
+            const trophy = document.getElementById('levelup-trophy');
+            const fxLayer = document.getElementById('levelup-fx-layer');
+
+            if (card) {
+                card.classList.remove('levelup-card-anim');
+                void card.offsetWidth;
+                card.classList.add('levelup-card-anim');
+            }
+            if (trophy) {
+                trophy.classList.remove('levelup-trophy-anim');
+                void trophy.offsetWidth;
+                trophy.classList.add('levelup-trophy-anim');
+            }
+            if (fxLayer) {
+                fxLayer.innerHTML = '';
+                const wave = document.createElement('div');
+                wave.className = 'levelup-shockwave';
+                fxLayer.appendChild(wave);
+                setTimeout(() => wave.remove(), 950);
+            }
+
+            // Golden confetti spark burst around center
+            const cx = window.innerWidth / 2;
+            const cy = window.innerHeight / 2;
+            const colors = ['#fbbf24', '#f59e0b', '#fef08a', '#fb923c', '#a78bfa'];
+            for (let i = 0; i < 32; i++) {
+                const angle = (Math.PI * 2 * i) / 32 + (Math.random() - 0.5) * 0.25;
+                const dist = 110 + Math.random() * 140;
+                const spark = document.createElement('div');
+                spark.className = 'completion-spark';
+                spark.style.left = `${cx}px`;
+                spark.style.top = `${cy}px`;
+                spark.style.width = `${6 + Math.random() * 5}px`;
+                spark.style.height = spark.style.width;
+                spark.style.background = colors[i % colors.length];
+                spark.style.boxShadow = `0 0 10px ${colors[i % colors.length]}`;
+                spark.style.setProperty('--bx', `${Math.cos(angle) * dist}px`);
+                spark.style.setProperty('--by', `${Math.sin(angle) * dist}px`);
+                document.body.appendChild(spark);
+                setTimeout(() => spark.remove(), 800);
+            }
+        }
+
+        // --- Actions: Rewards ---
+        function openRewardModal() {
+            document.getElementById('reward-form').reset();
+            openModal('reward-modal');
+        }
+
+        function handleSaveReward(e) {
+            e.preventDefault();
+            const title = document.getElementById('r-title').value.trim();
+            const cost = Math.max(5, parseInt(document.getElementById('r-cost').value, 10) || 50);
+            const notes = document.getElementById('r-notes').value.trim();
+            state.rewards.push({ id: Date.now(), title, cost, notes });
+            saveState();
+            renderAll();
+            closeModal('reward-modal');
+            showToast(`Added reward: ${title}`, 'indigo');
+        }
+
+        function deleteReward(id) {
+            state.rewards = state.rewards.filter(r => r.id !== id);
+            saveState();
+            renderAll();
+        }
+
+        function redeemReward(id) {
+            const reward = state.rewards.find(r => r.id === id);
+            if (!reward) return;
+            if (state.gold < reward.cost) {
+                showToast('Not enough gold yet!', 'amber');
+                return;
+            }
+            state.gold -= reward.cost;
+            state.history.unshift({
+                type: 'reward',
+                title: `Redeemed: ${reward.title}`,
+                detail: `-${reward.cost} G`,
+                notes: reward.notes || 'Enjoy your reward!',
+                timestamp: formatHistoryTimestamp()
+            });
+            saveState();
+            renderAll();
+            showToast(`Redeemed "${reward.title}"!`, 'emerald');
+        }
+
+        function clearHistory() {
+            state.history = [];
+            saveState();
+            renderHistory();
+            lucide.createIcons();
+        }
+
+        // --- Full-Screen Timed Quest Engine ---
+        let activeTimerQuestId = null;
+        let timerTotalSeconds = 0;
+        let timerRemainingSeconds = 0;
+        let timerInterval = null;
+        let timerPaused = false;
+        let holdExitInterval = null;
+        let holdExitStartTime = 0;
+        const HOLD_EXIT_DURATION = 5000;
+        const TIMER_RING_CIRC = 2 * Math.PI * 96;
+
+        function formatCountdown(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function updateTimerUI() {
+            document.getElementById('timer-display').innerText = formatCountdown(timerRemainingSeconds);
+            const pct = timerTotalSeconds > 0 ? (timerRemainingSeconds / timerTotalSeconds) : 0;
+            const ring = document.getElementById('timer-ring');
+            if (ring) {
+                ring.style.strokeDashoffset = TIMER_RING_CIRC * (1 - pct);
+                ring.style.stroke = timerPaused ? '#64748b' : '#f59e0b';
+            }
+            const statusEl = document.getElementById('timer-status');
+            if (statusEl) {
+                statusEl.innerText = timerPaused ? 'Paused' : 'Focusing';
+                statusEl.className = `text-xs font-semibold uppercase tracking-widest mt-2 ${timerPaused ? 'text-slate-400' : 'text-emerald-400'}`;
+            }
+            const pauseBtn = document.getElementById('timer-pause-btn');
+            if (pauseBtn) {
+                pauseBtn.innerHTML = timerPaused
+                    ? `<i data-lucide="play" class="w-4 h-4"></i> Resume`
+                    : `<i data-lucide="pause" class="w-4 h-4"></i> Pause`;
+                lucide.createIcons();
+            }
+        }
+
+        function startQuestTimer(id) {
+            const quest = state.quests.find(q => q.id === id);
+            if (!quest || !quest.timerMinutes) return;
+
+            activeTimerQuestId = id;
+            timerTotalSeconds = quest.timerMinutes * 60;
+            timerRemainingSeconds = timerTotalSeconds;
+            timerPaused = false;
+
+            document.getElementById('timer-quest-title').innerText = quest.title;
+            const overlay = document.getElementById('timer-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            updateTimerUI();
+
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (timerPaused) return;
+                timerRemainingSeconds = Math.max(0, timerRemainingSeconds - 1);
+                updateTimerUI();
+                if (timerRemainingSeconds <= 0) {
+                    const doneId = activeTimerQuestId;
+                    stopAndHideTimer();
+                    completeQuest(doneId);
+                }
+            }, 1000);
+        }
+
+        function toggleTimerPause() {
+            if (!activeTimerQuestId) return;
+            timerPaused = !timerPaused;
+            updateTimerUI();
+        }
+
+        function stopAndHideTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            activeTimerQuestId = null;
+            timerPaused = false;
+            const overlay = document.getElementById('timer-overlay');
+            if (overlay) {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+            closeTimerExitModal();
+        }
+
+        function openTimerExitModal() {
+            cancelHoldExitTimer();
+            document.getElementById('hold-exit-progress-bar').style.width = '0%';
+            document.getElementById('hold-exit-label').innerText = 'Hold for 5s to Exit';
+            openModal('timer-exit-modal');
+        }
+
+        function closeTimerExitModal() {
+            cancelHoldExitTimer();
+            closeModal('timer-exit-modal');
+        }
+
+        function startHoldExitTimer(e) {
+            if (e && e.type === 'touchstart') e.preventDefault();
+            if (holdExitInterval) return;
+
+            holdExitStartTime = Date.now();
+            const bar = document.getElementById('hold-exit-progress-bar');
+            const label = document.getElementById('hold-exit-label');
+
+            holdExitInterval = setInterval(() => {
+                const elapsed = Date.now() - holdExitStartTime;
+                const pct = Math.min((elapsed / HOLD_EXIT_DURATION) * 100, 100);
+                const remaining = Math.max(0, (HOLD_EXIT_DURATION - elapsed) / 1000).toFixed(1);
+
+                bar.style.width = `${pct}%`;
+                label.innerText = `Leaving... ${remaining}s`;
+
+                if (elapsed >= HOLD_EXIT_DURATION) {
+                    stopAndHideTimer();
+                    showToast('Timed quest failed — it remains on your active board.', 'amber');
+                }
+            }, 50);
+        }
+
+        function cancelHoldExitTimer() {
+            if (holdExitInterval) {
+                clearInterval(holdExitInterval);
+                holdExitInterval = null;
+            }
+            const bar = document.getElementById('hold-exit-progress-bar');
+            const label = document.getElementById('hold-exit-label');
+            if (bar) bar.style.width = '0%';
+            if (label) label.innerText = 'Hold for 5s to Exit';
+        }
+
+        // --- UI Helpers ---
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function toggleItemMenu(event, menuId) {
+            event.stopPropagation();
+            const target = document.getElementById(menuId);
+            const wasHidden = target && target.classList.contains('hidden');
+            closeAllItemMenus();
+            if (target && wasHidden) target.classList.remove('hidden');
+        }
+
+        function closeAllItemMenus() {
+            document.querySelectorAll('.item-menu').forEach(m => m.classList.add('hidden'));
+            closePagesMenu();
+        }
+
+        document.addEventListener('click', closeAllItemMenus);
+
+        function showToast(message, tone = 'emerald') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                emerald: 'border-emerald-500/35 bg-[#121c18]/95 text-emerald-300',
+                amber: 'border-amber-500/35 bg-[#1c1710]/95 text-amber-300',
+                indigo: 'border-indigo-500/35 bg-[#151424]/95 text-indigo-300'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs font-semibold shadow-xl backdrop-blur-md transition-all duration-300 ${colors[tone] || colors.emerald}`;
+            toast.innerText = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // --- Ambient Ash & Ember Particles ---
+        function initEmbers() {
+            const canvas = document.getElementById('ember-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            resize();
+            window.addEventListener('resize', resize);
+
+            for (let i = 0; i < 28; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    r: Math.random() * 1.8 + 0.6,
+                    vy: -(Math.random() * 0.35 + 0.12),
+                    vx: (Math.random() - 0.5) * 0.25,
+                    warm: Math.random() > 0.45,
+                    alpha: Math.random() * 0.5 + 0.15
+                });
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (const p of particles) {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fillStyle = p.warm
+                        ? `rgba(251, 146, 60, ${p.alpha})`
+                        : `rgba(148, 163, 184, ${p.alpha * 0.55})`;
+                    ctx.fill();
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    if (p.y < -10) {
+                        p.y = canvas.height + 10;
+                        p.x = Math.random() * canvas.width;
+                    }
+                }
+                requestAnimationFrame(draw);
+            }
+            draw();
+        }
+
+        // --- Bootup ---
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+            switchTab('quests');
+            initEmbers();
+
+            setTimeout(() => {
+                const splash = document.getElementById('boot-splash');
+                if (splash) {
+                    splash.classList.add('fade-out');
+                    setTimeout(() => splash.remove(), 600);
+                }
+            }, 2200);
+        });
+    </script>
+</body>
+</html>
