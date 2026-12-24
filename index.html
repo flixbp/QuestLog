@@ -273,32 +273,6 @@
 
         .flame-jet-left {
             transform-origin: 24px 62px;
-            animation: jetWhipLeft 0.24s ease-in-out infinite alternate;
-        }
-        .flame-jet-right {
-            transform-origin: 40px 62px;
-            animation: jetWhipRight 0.22s ease-in-out infinite alternate;
-        }
-        @keyframes jetWhipLeft {
-            0% { transform: skewX(-6deg) scaleY(0.88) translateY(2px); }
-            100% { transform: skewX(7deg) scaleY(1.14) translateY(-6px); }
-        }
-        @keyframes jetWhipRight {
-            0% { transform: skewX(6deg) scaleY(0.9) translateY(2px); }
-            100% { transform: skewX(-7deg) scaleY(1.15) translateY(-6px); }
-        }
-        @keyframes flameRise {
-            0% { opacity: 0; transform: translateY(28px) scaleY(0.15) scaleX(0.75); }
-            55% { opacity: 1; transform: translateY(-6px) scaleY(1.08) scaleX(1.03); }
-            100% { opacity: 0.96; transform: translateY(0) scaleY(1) scaleX(1); }
-        }
-        @keyframes flameFlicker {
-            0% { transform: scaleY(0.95) scaleX(0.98) translateY(2px); }
-            100% { transform: scaleY(1.05) scaleX(1.03) translateY(-4px); }
-        }
-
-        .flame-jet-left {
-            transform-origin: 24px 62px;
             animation: jetWhipLeft 0.32s ease-in-out infinite alternate;
         }
         .flame-jet-right {
@@ -1103,11 +1077,11 @@
         </div>
     </div>
 
-    <!-- MODAL: ADD REWARD -->
+    <!-- MODAL: ADD / EDIT REWARD -->
     <div id="reward-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
         <div class="bg-[#15121d]/95 border border-white/10 rounded-3xl w-full max-w-md p-6 shadow-2xl">
             <div class="flex items-center justify-between mb-5">
-                <h3 class="font-display font-bold text-lg text-white flex items-center gap-2">
+                <h3 id="reward-modal-title" class="font-display font-bold text-lg text-white flex items-center gap-2">
                     <i data-lucide="gift" class="w-5 h-5 text-amber-400"></i> Add Custom Reward
                 </h3>
                 <button type="button" onclick="closeModal('reward-modal')" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition">
@@ -1115,6 +1089,7 @@
                 </button>
             </div>
             <form id="reward-form" onsubmit="handleSaveReward(event)" class="space-y-4">
+                <input type="hidden" id="r-id" />
                 <div>
                     <label class="block text-[11px] font-semibold text-slate-400 mb-2 uppercase tracking-wider">Reward Title</label>
                     <input type="text" id="r-title" required maxlength="60" placeholder="e.g., 1 Hour of Gaming"
@@ -1400,8 +1375,6 @@
         ];
 
         function getXpNeeded(level) {
-            // Balanced for ~100 XP/day to reach LVL 100 in ~365 days, rounded up to the nearest 5
-            // LVL 99→100 is adjusted so LVL 100 lands on a clean 36,700 Total XP
             if (level === 99) {
                 let sumBefore99 = 0;
                 for (let l = 1; l < 99; l++) {
@@ -1465,12 +1438,10 @@
             const now = new Date();
             const days = Array.isArray(q.repeatDays) ? [...q.repeatDays].sort((a, b) => a - b) : [];
 
-            // Scheduled days of the week (used for 'custom' and 'weekly' when a day is chosen)
             if ((q.repeat === 'custom' || q.repeat === 'weekly') && days.length > 0) {
                 const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
                 const startOfLast = new Date(last.getFullYear(), last.getMonth(), last.getDate());
 
-                // Find the next scheduled calendar day strictly after the last completion day
                 for (let offset = 1; offset <= 7; offset++) {
                     const candidate = new Date(startOfLast.getFullYear(), startOfLast.getMonth(), startOfLast.getDate() + offset);
                     if (days.includes(candidate.getDay())) {
@@ -1554,7 +1525,7 @@
                 totalGoldSpent: 0,
                 totalFocusMinutes: 0
             },
-            dailyXp: {}, // { 'YYYY-MM-DD': xpEarned }
+            dailyXp: {},
             quests: [
                 {
                     id: 1,
@@ -1815,7 +1786,7 @@
             const target = document.getElementById(`view-${tab}`);
             if (target) {
                 target.classList.remove('hidden');
-                void target.offsetWidth; // trigger reflow for smooth animation
+                void target.offsetWidth;
                 target.classList.add('view-enter');
             }
 
@@ -1891,7 +1862,6 @@
                 ring.style.strokeDashoffset = circ * (1 - pct / 100);
             }
 
-            // Update Daily Streak badge in menu
             const streak = getActiveStreakCount();
             const bonusPct = Math.round(getStreakBonusMultiplier(streak) * 100);
             const streakCountEl = document.getElementById('menu-streak-count');
@@ -1925,7 +1895,6 @@
                 return matchesCat && matchesSearch;
             });
 
-            // Always put Main Quests before Side Quests, then apply the chosen secondary sort
             filtered.sort((a, b) => {
                 const aMain = a.category === 'Main Quest' ? 0 : 1;
                 const bMain = b.category === 'Main Quest' ? 0 : 1;
@@ -2025,14 +1994,9 @@
                                     <i data-lucide="clock" class="w-3.5 h-3.5"></i> ${escapeHtml(cooldown.label)}
                                 </span>
                             ` : q.timerMinutes ? `
-                                <div class="flex items-center gap-2">
-                                    <button type="button" onclick="startQuestTimer(${q.id})" class="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 px-3.5 py-2 rounded-xl transition active:scale-95">
-                                        <i data-lucide="play" class="w-3.5 h-3.5"></i> Start Timer
-                                    </button>
-                                    <button type="button" onclick="completeQuest(${q.id})" class="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-600/20 hover:bg-emerald-500 text-emerald-300 hover:text-white border border-emerald-500/35 px-3.5 py-2 rounded-xl transition active:scale-95">
-                                        <i data-lucide="check" class="w-3.5 h-3.5"></i> Complete
-                                    </button>
-                                </div>
+                                <button type="button" onclick="startQuestTimer(${q.id})" class="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 px-4 py-2 rounded-xl transition active:scale-95">
+                                    <i data-lucide="play" class="w-3.5 h-3.5"></i> Start Timer
+                                </button>
                             ` : `
                                 <button type="button" onclick="completeQuest(${q.id})" class="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-600/20 hover:bg-emerald-500 text-emerald-300 hover:text-white border border-emerald-500/35 px-4 py-2 rounded-xl transition active:scale-95">
                                     <i data-lucide="check" class="w-3.5 h-3.5"></i> Complete
@@ -2069,9 +2033,20 @@
                                 <h3 class="font-display font-bold text-base text-white leading-snug break-words">${escapeHtml(r.title)}</h3>
                                 ${r.notes ? `<p class="text-xs text-slate-400 mt-1 leading-relaxed break-words">${escapeHtml(r.notes)}</p>` : ''}
                             </div>
-                            <button type="button" onclick="deleteReward(${r.id})" title="Delete reward" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
+                            <!-- Item Menu -->
+                            <div class="relative shrink-0">
+                                <button type="button" onclick="toggleItemMenu(event, 'rmenu-${r.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+                                    <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                                </button>
+                                <div id="rmenu-${r.id}" class="item-menu hidden absolute right-0 mt-1 w-36 bg-[#16131f]/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl p-1 z-30">
+                                    <button type="button" onclick="openRewardModal(${r.id})" class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-200 hover:bg-white/10 transition">
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5 text-indigo-400"></i> Edit
+                                    </button>
+                                    <button type="button" onclick="deleteReward(${r.id})" class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-rose-300 hover:bg-rose-500/15 transition">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="pt-3 border-t border-white/5 flex items-center justify-between gap-3">
@@ -2427,7 +2402,6 @@
         function toggleRepeatDay(day) {
             const mode = document.getElementById('q-repeat').value;
             if (mode === 'weekly') {
-                // Single-select (clicking again clears back to rolling 7-day cooldown)
                 selectedRepeatDays = selectedRepeatDays[0] === day ? [] : [day];
             } else {
                 const idx = selectedRepeatDays.indexOf(day);
@@ -2526,7 +2500,7 @@
         let holdDeleteLastTick = 0;
         let holdDeleteHolding = false;
         const HOLD_DELETE_DURATION = 10000;
-        const HOLD_DRAIN_RATE = 1.6; // drains slightly faster than it fills when released
+        const HOLD_DRAIN_RATE = 1.6;
 
         function deleteQuest(id) {
             closeAllItemMenus();
@@ -2685,7 +2659,6 @@
             const isCooldownRepeat = quest.repeat === 'daily' || quest.repeat === 'weekly' || quest.repeat === 'custom';
             const cardEl = document.querySelector(`[data-quest-id="${id}"]`);
 
-            // Play the XP/Gold burst animation immediately alongside the card transition
             if ((isOneTime || isCooldownRepeat) && cardEl && !cardEl.dataset.completing) {
                 cardEl.dataset.completing = 'true';
                 const reward = DIFFICULTY_REWARDS[quest.difficulty] || DIFFICULTY_REWARDS.Medium;
@@ -2699,7 +2672,7 @@
 
                 if (isOneTime) {
                     cardEl.style.maxHeight = `${cardEl.offsetHeight}px`;
-                    void cardEl.offsetHeight; // force reflow so transition starts from current height
+                    void cardEl.offsetHeight;
                     cardEl.classList.add('quest-card-exit');
                     setTimeout(() => finalizeCompleteQuest(id, true), 420);
                 } else {
@@ -2719,7 +2692,6 @@
             const quest = state.quests[idx];
             const reward = DIFFICULTY_REWARDS[quest.difficulty] || DIFFICULTY_REWARDS.Medium;
 
-            // Update daily streak and apply streak bonus multiplier
             const streakResult = recordDailyStreak();
             const bonusMult = getStreakBonusMultiplier(streakResult.streak);
             const bonusPct = Math.round(bonusMult * 100);
@@ -2751,14 +2723,12 @@
                 timestamp: formatHistoryTimestamp()
             });
 
-            // Remove quest if one-time, otherwise record completion time for daily/weekly/custom cooldown
             if (!quest.repeat || quest.repeat === 'none') {
                 state.quests.splice(idx, 1);
             } else if (quest.repeat === 'daily' || quest.repeat === 'weekly' || quest.repeat === 'custom') {
                 quest.lastCompletedAt = Date.now();
             }
 
-            // Check Level Ups
             let leveledUp = false;
             let totalBonusGold = 0;
             while (state.level < MAX_LEVEL && state.xp >= getXpNeeded(state.level)) {
@@ -2819,7 +2789,6 @@
             const cx = window.innerWidth / 2;
             const cy = window.innerHeight * 0.42;
 
-            // Floating XP / Gold badge
             const badge = document.createElement('div');
             badge.className = 'completion-float flex items-center gap-2.5 bg-[#15121d]/95 border border-emerald-500/45 rounded-full px-4 py-2 shadow-2xl shadow-emerald-500/20 font-display font-bold text-sm';
             badge.style.left = `${cx}px`;
@@ -2828,7 +2797,6 @@
             document.body.appendChild(badge);
             setTimeout(() => badge.remove(), 1200);
 
-            // Spark particles
             const colors = ['#34d399', '#fbbf24', '#fb923c', '#fef08a', '#6ee7b7'];
             for (let i = 0; i < 18; i++) {
                 const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.3;
@@ -2869,7 +2837,6 @@
                 setTimeout(() => wave.remove(), 950);
             }
 
-            // Golden confetti spark burst around center
             const cx = window.innerWidth / 2;
             const cy = window.innerHeight / 2;
             const colors = ['#fbbf24', '#f59e0b', '#fef08a', '#fb923c', '#a78bfa'];
@@ -2891,31 +2858,63 @@
             }
         }
 
-        // --- Actions: Rewards ---
-        function openRewardModal() {
-            document.getElementById('reward-form').reset();
+        // --- Actions: Rewards (Add & Edit) ---
+        function openRewardModal(editId = null) {
+            closeAllItemMenus();
+            const form = document.getElementById('reward-form');
+            form.reset();
+            document.getElementById('r-id').value = editId || '';
+
+            const titleEl = document.getElementById('reward-modal-title');
+            const submitBtn = document.getElementById('reward-submit-btn');
+
+            if (editId) {
+                const r = state.rewards.find(item => item.id === editId);
+                if (!r) return;
+                if (titleEl) titleEl.innerHTML = '<i data-lucide="pencil" class="w-5 h-5 text-amber-400"></i> Edit Reward';
+                if (submitBtn) submitBtn.innerText = 'Save Changes';
+                document.getElementById('r-title').value = r.title;
+                document.getElementById('r-cost').value = r.cost;
+                document.getElementById('r-notes').value = r.notes || '';
+            } else {
+                if (titleEl) titleEl.innerHTML = '<i data-lucide="gift" class="w-5 h-5 text-amber-400"></i> Add Custom Reward';
+                if (submitBtn) submitBtn.innerText = 'Add to Shop';
+            }
+            lucide.createIcons();
             openModal('reward-modal');
         }
 
         function handleSaveReward(e) {
             e.preventDefault();
+            const idVal = document.getElementById('r-id').value;
             const title = document.getElementById('r-title').value.trim();
             const cost = Math.max(5, parseInt(document.getElementById('r-cost').value, 10) || 50);
             const notes = document.getElementById('r-notes').value.trim();
-            state.rewards.push({ id: Date.now(), title, cost, notes });
+
+            if (idVal) {
+                const idx = state.rewards.findIndex(r => r.id === Number(idVal));
+                if (idx !== -1) {
+                    state.rewards[idx] = { ...state.rewards[idx], title, cost, notes };
+                    showToast(`Updated reward: ${title}`, 'indigo');
+                }
+            } else {
+                state.rewards.push({ id: Date.now(), title, cost, notes });
+                showToast(`Added reward: ${title}`, 'indigo');
+            }
+
             saveState();
             renderAll();
             closeModal('reward-modal');
-            showToast(`Added reward: ${title}`, 'indigo');
         }
 
         function deleteReward(id) {
+            closeAllItemMenus();
             openDeleteRewardModal(id, 'shop');
         }
 
         // --- 5-Second Hold-to-Delete Reward Logic ---
         let pendingDeleteRewardId = null;
-        let pendingDeleteRewardSource = 'shop'; // 'shop' | 'unlocked'
+        let pendingDeleteRewardSource = 'shop';
         let holdDeleteRewardInterval = null;
         let holdDeleteRewardElapsed = 0;
         let holdDeleteRewardLastTick = 0;
@@ -3017,10 +3016,12 @@
             lucide.createIcons();
         }
 
-        // --- Full-Screen Timed Quest Engine ---
+        // --- Full-Screen Timed Quest Engine (Persistent) ---
+        const TIMER_STORAGE_KEY = 'questlog_active_timer_v1';
         let activeTimerQuestId = null;
         let timerTotalSeconds = 0;
         let timerRemainingSeconds = 0;
+        let timerEndAt = null;
         let timerInterval = null;
         let timerPaused = false;
         let holdExitInterval = null;
@@ -3029,6 +3030,28 @@
         let holdExitHolding = false;
         const HOLD_EXIT_DURATION = 5000;
         const TIMER_RING_CIRC = 2 * Math.PI * 96;
+
+        function saveTimerState() {
+            if (!activeTimerQuestId) {
+                localStorage.removeItem(TIMER_STORAGE_KEY);
+                return;
+            }
+            try {
+                localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify({
+                    questId: activeTimerQuestId,
+                    totalSeconds: timerTotalSeconds,
+                    remainingSeconds: timerRemainingSeconds,
+                    endAt: timerPaused ? null : timerEndAt,
+                    paused: timerPaused
+                }));
+            } catch {
+                // ignore storage errors
+            }
+        }
+
+        function clearTimerState() {
+            localStorage.removeItem(TIMER_STORAGE_KEY);
+        }
 
         function formatCountdown(sec) {
             const m = Math.floor(sec / 60);
@@ -3058,6 +3081,24 @@
             }
         }
 
+        function startTimerLoop() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (timerPaused) return;
+                if (timerEndAt) {
+                    timerRemainingSeconds = Math.max(0, Math.ceil((timerEndAt - Date.now()) / 1000));
+                } else {
+                    timerRemainingSeconds = Math.max(0, timerRemainingSeconds - 1);
+                }
+                updateTimerUI();
+                if (timerRemainingSeconds <= 0) {
+                    const doneId = activeTimerQuestId;
+                    stopAndHideTimer();
+                    completeQuest(doneId);
+                }
+            }, 500);
+        }
+
         function startQuestTimer(id) {
             const quest = state.quests.find(q => q.id === id);
             if (!quest || !quest.timerMinutes) return;
@@ -3066,29 +3107,75 @@
             timerTotalSeconds = quest.timerMinutes * 60;
             timerRemainingSeconds = timerTotalSeconds;
             timerPaused = false;
+            timerEndAt = Date.now() + timerTotalSeconds * 1000;
+
+            saveTimerState();
 
             document.getElementById('timer-quest-title').innerText = quest.title;
             const overlay = document.getElementById('timer-overlay');
             overlay.classList.remove('hidden');
             overlay.classList.add('flex');
             updateTimerUI();
+            startTimerLoop();
+        }
 
-            if (timerInterval) clearInterval(timerInterval);
-            timerInterval = setInterval(() => {
-                if (timerPaused) return;
-                timerRemainingSeconds = Math.max(0, timerRemainingSeconds - 1);
-                updateTimerUI();
+        function restorePersistedTimer() {
+            try {
+                const raw = localStorage.getItem(TIMER_STORAGE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                const quest = state.quests.find(q => q.id === saved.questId);
+                if (!quest) {
+                    clearTimerState();
+                    return;
+                }
+
+                activeTimerQuestId = saved.questId;
+                timerTotalSeconds = saved.totalSeconds || (quest.timerMinutes || 25) * 60;
+                timerPaused = Boolean(saved.paused);
+
+                if (timerPaused) {
+                    timerRemainingSeconds = Math.max(0, saved.remainingSeconds || 0);
+                    timerEndAt = null;
+                } else if (saved.endAt) {
+                    timerRemainingSeconds = Math.max(0, Math.ceil((saved.endAt - Date.now()) / 1000));
+                    timerEndAt = saved.endAt;
+                } else {
+                    timerRemainingSeconds = Math.max(0, saved.remainingSeconds || 0);
+                    timerEndAt = Date.now() + timerRemainingSeconds * 1000;
+                }
+
                 if (timerRemainingSeconds <= 0) {
                     const doneId = activeTimerQuestId;
                     stopAndHideTimer();
                     completeQuest(doneId);
+                    return;
                 }
-            }, 1000);
+
+                document.getElementById('timer-quest-title').innerText = quest.title;
+                const overlay = document.getElementById('timer-overlay');
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+                updateTimerUI();
+                startTimerLoop();
+            } catch {
+                clearTimerState();
+            }
         }
 
         function toggleTimerPause() {
             if (!activeTimerQuestId) return;
-            timerPaused = !timerPaused;
+            if (timerPaused) {
+                timerPaused = false;
+                timerEndAt = Date.now() + timerRemainingSeconds * 1000;
+            } else {
+                if (timerEndAt) {
+                    timerRemainingSeconds = Math.max(0, Math.ceil((timerEndAt - Date.now()) / 1000));
+                }
+                timerPaused = true;
+                timerEndAt = null;
+            }
+            saveTimerState();
             updateTimerUI();
         }
 
@@ -3098,7 +3185,9 @@
                 timerInterval = null;
             }
             activeTimerQuestId = null;
+            timerEndAt = null;
             timerPaused = false;
+            clearTimerState();
             const overlay = document.getElementById('timer-overlay');
             if (overlay) {
                 overlay.classList.add('hidden');
@@ -3289,6 +3378,14 @@
             renderAll();
             switchTab('quests');
             initEmbers();
+            restorePersistedTimer();
+
+            // Refresh cooldown & overdue badges every 60 seconds while on Active Quests
+            setInterval(() => {
+                if (activeTab === 'quests' && !document.hidden) {
+                    renderQuests();
+                }
+            }, 60000);
 
             setTimeout(() => {
                 const splash = document.getElementById('boot-splash');
@@ -3334,7 +3431,6 @@
         let currentUser = null;
         let saveTimeout = null;
 
-        // Save current app state to Firestore (debounced to avoid excessive writes)
         window.syncStateToCloud = (data) => {
             if (!currentUser) return;
             clearTimeout(saveTimeout);
@@ -3351,7 +3447,6 @@
             }, 400);
         };
 
-        // Load user progress from Firestore on sign-in
         async function loadCloudState(user) {
             try {
                 const userRef = doc(db, 'users', user.uid);
@@ -3375,7 +3470,6 @@
                     renderAll();
                     showToast('Synced your progress from the cloud!', 'emerald');
                 } else {
-                    // First time signing in: upload current local progress to the account
                     await window.syncStateToCloud(state);
                     showToast('Account linked! Local progress backed up.', 'emerald');
                 }
