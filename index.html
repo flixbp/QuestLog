@@ -3803,6 +3803,8 @@
             getAuth,
             GoogleAuthProvider,
             signInWithPopup,
+            signInWithRedirect,
+            getRedirectResult,
             signOut,
             onAuthStateChanged
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -3884,37 +3886,17 @@
                 await signInWithPopup(auth, googleProvider);
             } catch (err) {
                 console.error('Sign-in error:', err);
-                showToast('Sign-in cancelled or blocked.', 'amber');
+                const code = err?.code || '';
+                if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+                    await signInWithRedirect(auth, googleProvider);
+                    return;
+                }
+                showToast(`Sign-in failed: ${code || 'cancelled or blocked.'}`, 'amber');
             }
         };
 
-        window.signOutAccount = async () => {
-            try {
-                closePagesMenu();
-                await signOut(auth);
-                showToast('Signed out. Using local device save.', 'indigo');
-            } catch (err) {
-                console.error('Sign-out error:', err);
-            }
-        };
-
-        onAuthStateChanged(auth, async (user) => {
-            currentUser = user;
-            const signedOutEl = document.getElementById('auth-signed-out');
-            const signedInEl = document.getElementById('auth-signed-in');
-            const emailEl = document.getElementById('auth-user-email');
-
-            if (user) {
-                signedOutEl?.classList.add('hidden');
-                signedInEl?.classList.remove('hidden');
-                if (emailEl) emailEl.innerText = user.email || user.displayName || 'Connected';
-                await loadCloudState(user);
-            } else {
-                signedOutEl?.classList.remove('hidden');
-                signedInEl?.classList.add('hidden');
-                if (emailEl) emailEl.innerText = '';
-            }
-            if (window.lucide) lucide.createIcons();
+        getRedirectResult(auth).catch((err) => {
+            console.error('Redirect sign-in error:', err);
         });
     </script>
 </body>
