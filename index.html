@@ -778,6 +778,14 @@
                                     </span>
                                     <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-white/10 text-slate-200">Switch</span>
                                 </button>
+                                <!-- Browser Notifications Toggle -->
+                                <button type="button" id="notif-toggle-btn" onclick="toggleNotifications(event)" class="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5 border border-transparent transition mt-1">
+                                    <span class="flex items-center gap-2.5">
+                                        <i data-lucide="bell-off" id="notif-toggle-icon" class="w-4 h-4 shrink-0 text-slate-400"></i>
+                                        <span id="notif-toggle-label">Notifications</span>
+                                    </span>
+                                    <span id="notif-toggle-pill" class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-white/10 text-slate-400">Off</span>
+                                </button>
                                 <div class="my-1 border-t border-white/10"></div>
                                 <!-- Account / Cloud Sync Section -->
                                 <div id="auth-signed-out" class="p-1">
@@ -1584,6 +1592,7 @@
             lastStreakDate: null,
             themePreference: 'auto', // 'auto' | 'dark' | 'dawn'
             questViewMode: 'list', // 'list' | 'grid'
+            notificationsEnabled: false,
             stats: {
                 questsCompleted: 0,
                 totalGoldEarned: 0,
@@ -1908,6 +1917,7 @@
 
         function renderAll() {
             applyRealmTheme();
+            updateNotificationToggleUI();
             renderHeader();
             renderQuests();
             renderRewards();
@@ -3219,7 +3229,9 @@
                 updateTimerUI();
                 if (timerRemainingSeconds <= 0) {
                     const doneId = activeTimerQuestId;
+                    const doneTitle = state.quests.find(q => q.id === doneId)?.title || 'Timed Quest';
                     stopAndHideTimer();
+                    sendAppNotification('Quest Timer Complete!', `"${doneTitle}" finished — rewards claimed.`);
                     completeQuest(doneId);
                 }
             }, 500);
@@ -3273,7 +3285,9 @@
 
                 if (timerRemainingSeconds <= 0) {
                     const doneId = activeTimerQuestId;
+                    const doneTitle = quest.title || 'Timed Quest';
                     stopAndHideTimer();
+                    sendAppNotification('Quest Timer Complete!', `"${doneTitle}" finished — rewards claimed.`);
                     completeQuest(doneId);
                     return;
                 }
@@ -3440,6 +3454,146 @@
             }, 3200);
         }
 
+        // --- Browser Notifications & Web Audio Chime ---
+        const NOTIFIED_ALERTS_KEY = 'questlog_notified_alerts_v1';
+
+        function playNotificationChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99]; // C5, E5, G5 pleasant triad
+
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.09);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.09);
+                    gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.09 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.38);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.09);
+                    osc.stop(now + i * 0.09 + 0.4);
+                });
+            } catch {
+                // ignore audio errors if blocked by browser autoplay policy
+            }
+        }
+
+        function getNotifiedAlerts() {
+            try {
+                const raw = localStorage.getItem(NOTIFIED_ALERTS_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch {
+                return {};
+            }
+        }
+
+        function saveNotifiedAlerts(map) {
+            try {
+                localStorage.setItem(NOTIFIED_ALERTS_KEY, JSON.stringify(map));
+            } catch {
+                // ignore storage errors
+            }
+        }
+
+        function updateNotificationToggleUI() {
+            const btn = document.getElementById('notif-toggle-btn');
+            const icon = document.getElementById('notif-toggle-icon');
+            const pill = document.getElementById('notif-toggle-pill');
+            if (!btn || !icon || !pill) return;
+
+            const supported = typeof Notification !== 'undefined';
+            const active = supported && state.notificationsEnabled && Notification.permission === 'granted';
+
+            icon.setAttribute('data-lucide', active ? 'bell' : 'bell-off');
+            icon.className = `w-4 h-4 shrink-0 ${active ? 'text-emerald-400' : 'text-slate-400'}`;
+            pill.innerText = !supported ? 'N/A' : active ? 'On' : 'Off';
+            pill.className = active
+                ? 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                : 'text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-white/10 text-slate-400';
+        }
+
+        async function toggleNotifications(event) {
+            if (event) event.stopPropagation();
+            if (typeof Notification === 'undefined') {
+                showToast('Browser notifications are not supported here.', 'amber');
+                return;
+            }
+
+            if (state.notificationsEnabled && Notification.permission === 'granted') {
+                state.notificationsEnabled = false;
+                saveState();
+                updateNotificationToggleUI();
+                lucide.createIcons();
+                showToast('Notifications turned off.', 'indigo');
+                return;
+            }
+
+            try {
+                const permission = Notification.permission === 'granted'
+                    ? 'granted'
+                    : await Notification.requestPermission();
+
+                if (permission === 'granted') {
+                    state.notificationsEnabled = true;
+                    saveState();
+                    updateNotificationToggleUI();
+                    lucide.createIcons();
+                    sendAppNotification('QuestLog Alerts Active', 'You’ll be notified for finished timers and due quests.');
+                    showToast('Notifications enabled!', 'emerald');
+                    checkDueNotifications();
+                } else {
+                    state.notificationsEnabled = false;
+                    saveState();
+                    updateNotificationToggleUI();
+                    lucide.createIcons();
+                    showToast('Notification permission was denied in your browser.', 'amber');
+                }
+            } catch {
+                showToast('Could not enable notifications.', 'amber');
+            }
+        }
+
+        function sendAppNotification(title, body) {
+            if (!state.notificationsEnabled) return;
+            playNotificationChime();
+            if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+            try {
+                new Notification(title, { body });
+            } catch {
+                // ignore notification constructor errors
+            }
+        }
+
+        function checkDueNotifications() {
+            if (!state.notificationsEnabled) return;
+            const alerts = getNotifiedAlerts();
+            let changed = false;
+
+            for (const q of state.quests) {
+                if (!q.dueDate) continue;
+                const dueInfo = getDueDateInfo(q.dueDate);
+                if (!dueInfo) continue;
+
+                const alertKey = `${q.id}_${q.dueDate}_${dueInfo.status}`;
+                if ((dueInfo.status === 'soon' || dueInfo.status === 'overdue') && !alerts[alertKey]) {
+                    alerts[alertKey] = Date.now();
+                    changed = true;
+                    if (dueInfo.status === 'overdue') {
+                        sendAppNotification('Quest Overdue!', `"${q.title}" is past its due time.`);
+                    } else {
+                        sendAppNotification('Quest Due Soon', `"${q.title}" is due within 24 hours.`);
+                    }
+                }
+            }
+
+            if (changed) saveNotifiedAlerts(alerts);
+        }
+
         function escapeHtml(str) {
             return String(str)
                 .replace(/&/g, '&amp;')
@@ -3505,12 +3659,14 @@
             switchTab('quests');
             initEmbers();
             restorePersistedTimer();
+            checkDueNotifications();
 
-            // Refresh cooldown & overdue badges every 60 seconds while on Active Quests
+            // Refresh cooldown & overdue badges and check alerts every 60 seconds
             setInterval(() => {
                 if (activeTab === 'quests' && !document.hidden) {
                     renderQuests();
                 }
+                checkDueNotifications();
             }, 60000);
 
             setTimeout(() => {
