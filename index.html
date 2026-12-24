@@ -76,9 +76,12 @@
             transform: translateY(6px) scale(0.988);
         }
 
-        /* Sliding Pill for List / Grid Toggle */
-        #quest-view-pill {
-            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        /* Fluid card glide when siblings shift to fill space */
+        .quest-card-item {
+            will-change: transform, opacity;
+        }
+        .quest-card-moving {
+            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1) !important;
         }
 
         /* Seamless Realm Theme Cross-Fade */
@@ -2075,7 +2078,7 @@
                 const cardPad = state.questViewMode === 'grid' ? 'p-3 sm:p-5' : 'p-4 sm:p-5';
 
                 return `
-                    <div data-quest-id="${q.id}" class="relative rounded-2xl border border-white/10 ${cardBorder} ${cardPad} transition ${cooldown.onCooldown ? 'opacity-45 grayscale-[35%]' : 'hover:border-white/20 hover:shadow-lg hover:shadow-black/30'}">
+                    <div data-quest-id="${q.id}" class="quest-card-item relative rounded-2xl border border-white/10 ${cardBorder} ${cardPad} transition ${cooldown.onCooldown ? 'opacity-45 grayscale-[35%]' : 'hover:border-white/20 hover:shadow-lg hover:shadow-black/30'}">
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex-1 min-w-0">
                                 <div class="flex flex-wrap items-center gap-1.5 mb-2">
@@ -2786,43 +2789,53 @@
         }
 
         function completeQuest(id) {
-            const idx = state.quests.findIndex(q => q.id === id);
-            if (idx === -1) return;
-            const quest = state.quests[idx];
-            if (getQuestCooldownInfo(quest).onCooldown) {
-                showToast('This quest is on cooldown until it resets.', 'amber');
-                return;
-            }
+            finalizeCompleteQuest(id);
+        }
 
-            const isOneTime = !quest.repeat || quest.repeat === 'none';
-            const isCooldownRepeat = quest.repeat === 'daily' || quest.repeat === 'weekly' || quest.repeat === 'custom';
-            const cardEl = document.querySelector(`[data-quest-id="${id}"]`);
+        function captureQuestRects() {
+            const rects = new Map();
+            document.querySelectorAll('#quests-list [data-quest-id]').forEach(el => {
+                rects.set(el.dataset.questId, el.getBoundingClientRect());
+            });
+            return rects;
+        }
 
-            if ((isOneTime || isCooldownRepeat) && cardEl && !cardEl.dataset.completing) {
-                cardEl.dataset.completing = 'true';
-                const reward = DIFFICULTY_REWARDS[quest.difficulty] || DIFFICULTY_REWARDS.Medium;
-                const projectedStreak = state.lastStreakDate === getLocalDateKey()
-                    ? state.streak
-                    : (getActiveStreakCount() + 1);
-                const bonusMult = getStreakBonusMultiplier(projectedStreak);
-                const previewXp = Math.round(reward.xp * (1 + bonusMult));
-                const previewGold = Math.round(reward.gold * (1 + bonusMult));
-                playCompletionBurst(previewXp, previewGold);
+        function animateQuestReflow(prevRects) {
+            if (!prevRects || prevRects.size === 0) return;
+            const list = document.getElementById('quests-list');
+            if (!list) return;
 
-                if (isOneTime) {
-                    cardEl.style.maxHeight = `${cardEl.offsetHeight}px`;
-                    void cardEl.offsetHeight;
-                    cardEl.classList.add('quest-card-exit');
-                    setTimeout(() => finalizeCompleteQuest(id, true), 420);
-                } else {
-                    void cardEl.offsetHeight;
-                    cardEl.classList.add('quest-card-cooldown');
-                    setTimeout(() => finalizeCompleteQuest(id, true), 460);
-                }
-                return;
-            }
+            const moving = [];
+            list.querySelectorAll('[data-quest-id]').forEach(el => {
+                const prev = prevRects.get(el.dataset.questId);
+                if (!prev) return;
+                const next = el.getBoundingClientRect();
+                const dx = prev.left - next.left;
+                const dy = prev.top - next.top;
+                if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
 
-            finalizeCompleteQuest(id, false);
+                el.style.transition = 'none';
+                el.style.transform = `translate(${dx}px, ${dy}px)`;
+                moving.push(el);
+            });
+
+            if (moving.length === 0) return;
+
+            // Force layout flush, then animate to natural position on the next frame
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    moving.forEach(el => {
+                        el.style.transition = 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)';
+                        el.style.transform = 'translate(0px, 0px)';
+                        const cleanup = () => {
+                            el.style.transition = '';
+                            el.style.transform = '';
+                            el.removeEventListener('transitionend', cleanup);
+                        };
+                        el.addEventListener('transitionend', cleanup);
+                    });
+                });
+            });
         }
 
         function finalizeCompleteQuest(id, skipBurst = false) {
@@ -2830,6 +2843,22 @@
             if (idx === -1) return;
             const quest = state.quests[idx];
             const reward = DIFFICULTY_REWARDS[quest.difficulty] || DIFFICULTY_REWARDS.Medium;
+            const prevRects = captureQuestRects();
+
+            // Snapshot state before completing so the Undo button can revert cleanly
+            const undoSnapshot = structuredClone({
+                level: state.level,
+                xp: state.xp,
+                gold: state.gold,
+                streak: state.streak,
+                longestStreak: state.longestStreak,
+                lastStreakDate: state.lastStreakDate,
+                stats: state.stats,
+                dailyXp: state.dailyXp,
+                quest: quest,
+                questIndex: idx,
+                historyLengthBefore: state.history.length
+            });
 
             const streakResult = recordDailyStreak();
             const bonusMult = getStreakBonusMultiplier(streakResult.streak);
@@ -2900,7 +2929,7 @@
 
             saveState();
             renderAll();
-
+            animateQuestReflow(prevRects);
             if (leveledUp) {
                 document.getElementById('lu-level').innerText = state.level;
                 document.getElementById('lu-eyebrow').innerText = totalBonusGold > 0 ? 'Milestone Reached!' : 'Level Up!';
@@ -2919,8 +2948,72 @@
                     playCompletionBurst(earnedXp, earnedGold);
                 }
                 const bonusText = bonusPct > 0 ? ` (+${bonusPct}% streak!)` : '';
-                showToast(`+${earnedXp} XP, +${earnedGold} G earned!${bonusText}`, 'emerald');
+                showUndoToast(`+${earnedXp} XP, +${earnedGold} G earned!${bonusText}`, undoSnapshot);
             }
+        }
+
+        function showUndoToast(message, snapshot) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            toast.className = 'pointer-events-auto border border-emerald-500/35 bg-[#121c18]/95 text-emerald-300 rounded-xl px-4 py-3 text-xs font-semibold shadow-xl backdrop-blur-md transition-all duration-300 flex items-center justify-between gap-3';
+
+            const text = document.createElement('span');
+            text.innerText = message;
+
+            const undoBtn = document.createElement('button');
+            undoBtn.type = 'button';
+            undoBtn.className = 'shrink-0 px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 font-bold transition active:scale-95';
+            undoBtn.innerText = 'Undo';
+
+            let undone = false;
+            const removeToast = () => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                setTimeout(() => toast.remove(), 300);
+            };
+
+            const timer = setTimeout(removeToast, 5000);
+
+            undoBtn.addEventListener('click', () => {
+                if (undone) return;
+                undone = true;
+                clearTimeout(timer);
+
+                const prevRects = captureQuestRects();
+
+                state.level = snapshot.level;
+                state.xp = snapshot.xp;
+                state.gold = snapshot.gold;
+                state.streak = snapshot.streak;
+                state.longestStreak = snapshot.longestStreak;
+                state.lastStreakDate = snapshot.lastStreakDate;
+                state.stats = snapshot.stats;
+                state.dailyXp = snapshot.dailyXp;
+
+                const addedEntries = state.history.length - snapshot.historyLengthBefore;
+                if (addedEntries > 0) {
+                    state.history.splice(0, addedEntries);
+                }
+
+                const existingIdx = state.quests.findIndex(q => q.id === snapshot.quest.id);
+                if (existingIdx !== -1) {
+                    state.quests[existingIdx] = snapshot.quest;
+                } else {
+                    state.quests.splice(Math.min(snapshot.questIndex, state.quests.length), 0, snapshot.quest);
+                }
+
+                saveState();
+                renderAll();
+                animateQuestReflow(prevRects);
+                removeToast();
+                showToast(`Restored "${snapshot.quest.title}"`, 'indigo');
+            });
+
+            toast.appendChild(text);
+            toast.appendChild(undoBtn);
+            container.appendChild(toast);
         }
 
         // --- Completion & Level-Up Visual Effects ---
