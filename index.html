@@ -706,6 +706,22 @@
                                 <button onclick="switchTab('history')" data-tab="history" class="nav-tab w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition">
                                     <i data-lucide="history" class="w-4 h-4 shrink-0"></i> Quest History
                                 </button>
+                                <div class="my-1 border-t border-white/10"></div>
+                                <!-- Account / Cloud Sync Section -->
+                                <div id="auth-signed-out" class="p-1">
+                                    <button type="button" onclick="window.signInWithGoogle()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/10 transition">
+                                        <i data-lucide="log-in" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i> Sign in with Google
+                                    </button>
+                                </div>
+                                <div id="auth-signed-in" class="hidden px-2 py-1.5 space-y-1.5">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+                                        <span id="auth-user-email" class="text-[11px] font-medium text-slate-300 truncate"></span>
+                                    </div>
+                                    <button type="button" onclick="window.signOutAccount()" class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 transition">
+                                        <i data-lucide="log-out" class="w-3 h-3 shrink-0"></i> Sign Out
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1273,6 +1289,9 @@
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             } catch {
                 // ignore storage quota errors
+            }
+            if (typeof window.syncStateToCloud === 'function') {
+                window.syncStateToCloud(state);
             }
         }
 
@@ -2531,6 +2550,126 @@
                     setTimeout(() => splash.remove(), 600);
                 }
             }, 2200);
+        });
+    </script>
+
+    <!-- Firebase Cloud Sync & Authentication -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAiTVF1yf28dFyPaD6uLCANfsmUX1EXrnw",
+            authDomain: "questlog-a294c.firebaseapp.com",
+            projectId: "questlog-a294c",
+            storageBucket: "questlog-a294c.firebasestorage.app",
+            messagingSenderId: "194622522154",
+            appId: "1:194622522154:web:187e80f96c62a9c6c41453"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const googleProvider = new GoogleAuthProvider();
+
+        let currentUser = null;
+        let saveTimeout = null;
+
+        // Save current app state to Firestore (debounced to avoid excessive writes)
+        window.syncStateToCloud = (data) => {
+            if (!currentUser) return;
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(async () => {
+                try {
+                    const userRef = doc(db, 'users', currentUser.uid);
+                    await setDoc(userRef, {
+                        ...data,
+                        updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                } catch (err) {
+                    console.error('Cloud save failed:', err);
+                }
+            }, 400);
+        };
+
+        // Load user progress from Firestore on sign-in
+        async function loadCloudState(user) {
+            try {
+                const userRef = doc(db, 'users', user.uid);
+                const snap = await getDoc(userRef);
+                if (snap.exists()) {
+                    const cloudData = snap.data();
+                    state = {
+                        ...structuredClone(DEFAULT_STATE),
+                        ...cloudData,
+                        quests: Array.isArray(cloudData.quests) ? cloudData.quests : DEFAULT_STATE.quests,
+                        rewards: Array.isArray(cloudData.rewards) ? cloudData.rewards : DEFAULT_STATE.rewards,
+                        unlockedRewards: Array.isArray(cloudData.unlockedRewards) ? cloudData.unlockedRewards : [],
+                        history: Array.isArray(cloudData.history) ? cloudData.history : []
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    renderAll();
+                    showToast('Synced your progress from the cloud!', 'emerald');
+                } else {
+                    // First time signing in: upload current local progress to the account
+                    await window.syncStateToCloud(state);
+                    showToast('Account linked! Local progress backed up.', 'emerald');
+                }
+            } catch (err) {
+                console.error('Cloud load failed:', err);
+                showToast('Could not sync cloud data. Check Firestore Rules.', 'amber');
+            }
+        }
+
+        window.signInWithGoogle = async () => {
+            try {
+                closePagesMenu();
+                await signInWithPopup(auth, googleProvider);
+            } catch (err) {
+                console.error('Sign-in error:', err);
+                showToast('Sign-in cancelled or blocked.', 'amber');
+            }
+        };
+
+        window.signOutAccount = async () => {
+            try {
+                closePagesMenu();
+                await signOut(auth);
+                showToast('Signed out. Using local device save.', 'indigo');
+            } catch (err) {
+                console.error('Sign-out error:', err);
+            }
+        };
+
+        onAuthStateChanged(auth, async (user) => {
+            currentUser = user;
+            const signedOutEl = document.getElementById('auth-signed-out');
+            const signedInEl = document.getElementById('auth-signed-in');
+            const emailEl = document.getElementById('auth-user-email');
+
+            if (user) {
+                signedOutEl?.classList.add('hidden');
+                signedInEl?.classList.remove('hidden');
+                if (emailEl) emailEl.innerText = user.email || user.displayName || 'Connected';
+                await loadCloudState(user);
+            } else {
+                signedOutEl?.classList.remove('hidden');
+                signedInEl?.classList.add('hidden');
+                if (emailEl) emailEl.innerText = '';
+            }
+            if (window.lucide) lucide.createIcons();
         });
     </script>
 </body>
